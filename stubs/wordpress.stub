@@ -14,6 +14,13 @@ function delete_transient(string $transient): bool {}
 function add_options_page(string $page_title, string $menu_title, string $capability, string $menu_slug, callable|string $callback = '', ?int $position = null): string|false {}
 const WP_PLUGIN_DIR = '';
 function is_multisite(): bool {}
+/**
+ * @param array{fields: 'ids', number: int} $args
+ * @return list<int>
+ */
+function get_sites(array $args): array {}
+function switch_to_blog(int $new_blog_id): bool {}
+function restore_current_blog(): bool {}
 function get_site_option(string $option, mixed $default_value = false): mixed {}
 function wp_delete_file(string $file): bool {}
 function add_action(string $hook_name, callable $callback, int $priority = 10, int $accepted_args = 1): bool {}
@@ -62,3 +69,23 @@ function get_attached_file(int $attachment_id, bool $unfiltered = false): string
 function wp_tempnam(string $filename = '', string $dir = ''): string {}
 function nocache_headers(): void {}
 function remove_accents(string $text, string $locale = ''): string {}
+
+function add_filter(string $hook_name, callable $callback, int $priority = 10, int $accepted_args = 1): bool {}
+function remove_filter(string $hook_name, callable $callback, int $priority = 10): bool {}
+function plugin_basename(string $file): string {}
+/**
+ * @param array<string, mixed> $args
+ * @return array<string, mixed>|WP_Error
+ */
+function wp_safe_remote_get(string $url, array $args = []): array|WP_Error {}
+/** @param array<string, mixed>|WP_Error $response */
+function wp_remote_retrieve_response_code(array|WP_Error $response): int|string {}
+/** @param array<string, mixed>|WP_Error $response */
+function wp_remote_retrieve_body(array|WP_Error $response): string {}
+function download_url(string $url, int $timeout = 300, bool $signature_verification = false): string|WP_Error {}
+function get_site_transient(string $transient): mixed {}
+class WP_Error
+{
+    /** @param array<string, mixed> $data */
+    public function __construct(string $code = '', string $message = '', array $data = []) {}
+}

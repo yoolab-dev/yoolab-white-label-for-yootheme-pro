@@ -108,6 +108,8 @@ switch ($mode) {
         $c = $config();
         $c['yootheme_apikey'] = 'E2E-SENTINEL';
         $c['webp'] = false;
+        // Without it YOOtheme takes the config for one of an old version and rewrites it.
+        $c['version'] ??= wp_get_theme('yootheme')->get('Version');
         $c['whitelabel_e2e_field'] = 'E2E-SENTINEL';
         set_theme_mod('config', json_encode($c, JSON_UNESCAPED_SLASHES));
         echo json_encode(['ok' => true]);

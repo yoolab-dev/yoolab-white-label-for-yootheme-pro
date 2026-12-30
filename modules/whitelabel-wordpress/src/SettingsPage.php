@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace WhiteLabel\Wordpress;
 
+use WhiteLabel\Guard;
 use WhiteLabel\Log;
 use WhiteLabel\Settings;
+use WhiteLabel\Typed;
 
 /**
  * Settings → White Label. Visible only to the agency capability; hidden entirely when
@@ -54,13 +56,13 @@ final class SettingsPage
             return;
         }
 
-        add_options_page(
+        Guard::run('menu', fn() => add_options_page(
             __('White Label', 'yoolab-white-label-for-yootheme-pro'),
             __('White Label', 'yoolab-white-label-for-yootheme-pro'),
             $this->platform->settings()->agencyCapability,
             self::SLUG,
             [$this, 'render'],
-        );
+        ));
     }
 
     /**
@@ -86,7 +88,7 @@ final class SettingsPage
      */
     public function guardOption(mixed $value, mixed $old): mixed
     {
-        if ((defined('WP_CLI') && WP_CLI) || current_user_can($this->platform->settings()->agencyCapability)) {
+        if ((defined('WP_CLI') && WP_CLI) || Guard::run('settings guard', fn(): bool => current_user_can($this->platform->settings()->agencyCapability), false)) {
             return $value;
         }
 
@@ -202,7 +204,8 @@ final class SettingsPage
         if ($notice === 'saved') {
             $this->notice('success', __('Settings saved.', 'yoolab-white-label-for-yootheme-pro'));
         } elseif ($notice === 'invalid') {
-            $fields = is_array($rejected) ? implode(', ', array_map('strval', $rejected)) : '';
+            $fields = is_array($rejected) ? implode(', ', array_map(Typed::string(...), $rejected)) : '';
+            /* translators: %s: names of the fields */
             $this->notice('error', sprintf(__('Some values were invalid and were not saved: %s.', 'yoolab-white-label-for-yootheme-pro'), $fields));
         } elseif ($notice === 'child_theme_failed') {
             $this->notice('error', is_string($childError) ? $childError : __('The child theme could not be built.', 'yoolab-white-label-for-yootheme-pro'));
@@ -299,6 +302,7 @@ final class SettingsPage
             printf(
                 '<button type="submit" class="button" id="whitelabel-child-download">%s</button> <span class="description">%s</span>',
                 esc_html__('Download child theme', 'yoolab-white-label-for-yootheme-pro'),
+                /* translators: %s: name of the zip file */
                 esc_html(sprintf(__('Uses the saved settings. Install %s.zip in Appearance → Themes → Add New → Upload Theme, then activate it.', 'yoolab-white-label-for-yootheme-pro'), $child['slug'])),
             );
         }
@@ -339,6 +343,7 @@ final class SettingsPage
             !$settings->hasBrand() => __('Set a brand name first: the child theme is named after it.', 'yoolab-white-label-for-yootheme-pro'),
             $slug === '' => __('The brand name has no letters or digits to name the theme folder after.', 'yoolab-white-label-for-yootheme-pro'),
             !wp_get_theme(ChildTheme::PARENT)->exists() => __('YOOtheme Pro is not installed as the theme "yootheme".', 'yoolab-white-label-for-yootheme-pro'),
+            /* translators: %s: name of the folder */
             wp_get_theme($slug)->exists() => sprintf(__('A theme folder named "%s" already exists. Delete it first to build a new one.', 'yoolab-white-label-for-yootheme-pro'), $slug),
             default => '',
         };

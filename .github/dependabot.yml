@@ -1,18 +1,13 @@
-# Updates wait 7 days after a release (supply-chain cooldown).
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
-    cooldown:
-      default-days: 7
   - package-ecosystem: composer
     directory: /
     schedule:
       interval: weekly
-    cooldown:
-      default-days: 7
   # Images of the local test labs (pinned by digest), all in one PR.
   - package-ecosystem: docker-compose
     directories:
@@ -20,8 +15,6 @@ updates:
       - /tests/e2e/throwaway
     schedule:
       interval: weekly
-    cooldown:
-      default-days: 7
     groups:
       lab-images:
         patterns:

@@ -6,21 +6,35 @@ namespace Joomla\Plugin\System\WhiteLabel\Extension;
 
 defined('_JEXEC') or exit;
 
+use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Document\HtmlDocument;
 use Joomla\CMS\Event\Model\BeforeSaveEvent;
+use Joomla\CMS\Factory;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\Event\Priority;
 use Joomla\Event\SubscriberInterface;
+use WhiteLabel\Guard;
 use WhiteLabel\IconAssets;
 use WhiteLabel\Joomla\BrandLanguage;
 use WhiteLabel\Joomla\JoomlaPlatform;
 use WhiteLabel\Log;
 use WhiteLabel\SaveGuard;
+use WhiteLabel\Typed;
 use YOOtheme\Application;
 
 // Based on the YOOtheme Starter Plugin entry file (MIT, see NOTICE).
 final class WhiteLabel extends CMSPlugin implements SubscriberInterface
 {
+    /**
+     * @param array<string, mixed> $config
+     * @param \Closure(\Throwable): void $lock guards the customizer without any class of ours (services/provider.php)
+     * @param \Closure(BeforeSaveEvent): void $refuse refuses a save by anyone but the agency, likewise
+     */
+    public function __construct(array $config, private readonly \Closure $lock, private readonly \Closure $refuse)
+    {
+        parent::__construct($config);
+    }
+
     public static function getSubscribedEvents(): array
     {
         return [
@@ -33,27 +47,37 @@ final class WhiteLabel extends CMSPlugin implements SubscriberInterface
 
     public function onAfterInitialise(): void
     {
-        $app = $this->getApplication();
-
         // Admin labels do not depend on YOOtheme being booted in this request.
-        if ($app->isClient('administrator')) {
-            $platform = new JoomlaPlatform();
-            $settings = $platform->settings();
-            if ($settings->hasBrand()) {
-                try {
-                    BrandLanguage::load($app->getLanguage(), $settings->brand, $platform->cacheDir());
-                } catch (\RuntimeException $e) {
-                    Log::write('WARN', 'admin_language_unavailable', ['reason' => $e->getMessage()]);
-                }
-            }
-        }
+        Guard::run('admin language', $this->nameInAdmin(...));
 
         // YOOtheme Pro is not installed: stay inert.
         if (!class_exists(Application::class, false)) {
             return;
         }
 
-        Application::getInstance()->load(dirname(__DIR__, 2) . '/modules/*/bootstrap.php');
+        try {
+            Application::getInstance()->load(dirname(__DIR__, 2) . '/modules/*/bootstrap.php');
+        } catch (\Throwable $e) {
+            ($this->lock)($e);
+        }
+    }
+
+    private function nameInAdmin(): void
+    {
+        $app = $this->getApplication();
+        if (!$app instanceof CMSApplication || !$app->isClient('administrator')) {
+            return;
+        }
+
+        $platform = new JoomlaPlatform();
+        $settings = $platform->settings();
+        if ($settings->hasBrand()) {
+            try {
+                BrandLanguage::load($app->getLanguage(), $settings->brand, $platform->cacheDir());
+            } catch (\RuntimeException $e) {
+                Log::write('WARN', 'admin_language_unavailable', ['reason' => $e->getMessage()]);
+            }
+        }
     }
 
     /**
@@ -62,55 +86,68 @@ final class WhiteLabel extends CMSPlugin implements SubscriberInterface
      */
     public function onBeforeCompileHead(): void
     {
-        $app = $this->getApplication();
-        $document = $app->getDocument();
-        if (!$app->isClient('administrator') || !$document instanceof HtmlDocument) {
-            return;
-        }
+        Guard::run('admin icon', function (): void {
+            $app = $this->getApplication();
+            $document = $app instanceof CMSApplication ? $app->getDocument() : null;
+            if (!$app instanceof CMSApplication || !$app->isClient('administrator') || !$document instanceof HtmlDocument) {
+                return;
+            }
 
-        $platform = new JoomlaPlatform();
-        $icon = $platform->settings()->icon;
-        $url = $icon !== '' ? $platform->imageUrl($icon) : '';
-        if ($url !== '') {
-            $document->getWebAssetManager()->addInlineStyle(IconAssets::joomla($url));
+            $platform = new JoomlaPlatform();
+            $icon = $platform->settings()->icon;
+            $url = $icon !== '' ? $platform->imageUrl($icon) : '';
+            if ($url !== '') {
+                $document->getWebAssetManager()->addInlineStyle(IconAssets::joomla($url));
+            }
+        });
+    }
+
+    /** Saves outside YOOtheme's customizer, which its `config.save` guard never sees. A fault costs a client the save. */
+    public function onExtensionBeforeSave(BeforeSaveEvent $event): void
+    {
+        try {
+            match ($event->getContext()) {
+                'com_plugins.plugin' => $this->guardOptions($event),
+                'com_templates.style' => $this->guardStyle($event),
+                default => null,
+            };
+        } catch (\Throwable $e) {
+            Guard::log('save guard', $e);
+            ($this->refuse)($event);
         }
     }
 
-    /**
-     * Saves outside YOOtheme's customizer, which its `config.save` guard never sees:
-     * - this plugin's own options (com_plugins): agency only, or a client could switch the guard off;
-     * - a template style saved through com_templates (`jform[params][config]`): same guard as the
-     *   customizer save.
-     */
-    public function onExtensionBeforeSave(BeforeSaveEvent $event): void
+    /** This plugin's own options (com_plugins): agency only, or a client could switch the guard off. */
+    private function guardOptions(BeforeSaveEvent $event): void
     {
         $table = $event->getItem();
-        $platform = new JoomlaPlatform();
-
-        if ($event->getContext() === 'com_plugins.plugin'
-            && ($table->element ?? null) === 'whitelabel' && ($table->folder ?? null) === 'system'
-            && !$platform->isAgency()) {
-            Log::write('WARN', 'settings_change_refused', ['user' => $this->getApplication()->getIdentity()?->id]);
-            $table->setError('White Label: only the agency may change these settings.');
-            $event->addResult(false);
-
+        if (($table->element ?? null) !== 'whitelabel' || ($table->folder ?? null) !== 'system' || (new JoomlaPlatform())->isAgency()) {
             return;
         }
 
-        if ($event->getContext() !== 'com_templates.style' || ($table->template ?? null) !== 'yootheme'
-            || !$platform->settings()->hideTechnical || !$platform->isClient()) {
+        Log::write('WARN', 'settings_change_refused', ['user' => Factory::getApplication()->getIdentity()?->id]);
+        $table->setError('White Label: only the agency may change these settings.');
+        $event->addResult(false);
+    }
+
+    /** A template style saved through com_templates (`jform[params][config]`): same guard as the customizer save. */
+    private function guardStyle(BeforeSaveEvent $event): void
+    {
+        $table = $event->getItem();
+        $platform = new JoomlaPlatform();
+        if (($table->template ?? null) !== 'yootheme' || !$platform->settings()->hideTechnical || !$platform->isClient()) {
             return;
         }
 
         // YOOtheme is not booted in com_templates requests: read its storage from the database.
         $keys = JoomlaPlatform::protectedKeys();
-        $stored = JoomlaPlatform::styleConfig($event->getIsNew() ? 0 : (int) ($table->id ?? 0));
-        $result = SaveGuard::style((string) ($table->params ?? ''), $stored, $keys);
+        $stored = JoomlaPlatform::styleConfig($event->getIsNew() ? 0 : Typed::int($table->id ?? 0));
+        $result = SaveGuard::style(Typed::string($table->params ?? ''), $stored, $keys);
         if ($result === null) {
             return;
         }
-        $table->params = $result['params'];
 
+        $table->params = $result['params'];
         if ($result['reset'] !== []) {
             Log::write('WARN', 'protected_keys_reset', ['keys' => $result['reset'], 'via' => 'com_templates']);
         }

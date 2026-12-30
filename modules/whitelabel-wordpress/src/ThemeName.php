@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WhiteLabel\Wordpress;
 
+use WhiteLabel\Guard;
 use WhiteLabel\Platform;
 use YOOtheme\Config;
 
@@ -17,10 +18,11 @@ final class ThemeName
 
     public function handle(): void
     {
-        $settings = $this->platform->settings();
-
-        if ($settings->hasBrand()) {
-            $this->config->set('theme.name', $settings->brand);
-        }
+        Guard::run('theme name', function (): void {
+            $settings = $this->platform->settings();
+            if ($settings->hasBrand()) {
+                $this->config->set('theme.name', $settings->brand);
+            }
+        });
     }
 }

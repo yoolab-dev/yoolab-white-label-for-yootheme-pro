@@ -36,7 +36,7 @@ function files(string $root, string $pattern): array
     $out = [];
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
     foreach ($it as $file) {
-        $path = (string) $file;
+        $path = $file instanceof SplFileInfo ? $file->getPathname() : '';
         if (preg_match($pattern, $path) === 1) {
             $out[] = $path;
         }
@@ -66,11 +66,21 @@ if (!is_array($customizer)) {
     exit(2);
 }
 
-$items = array_keys($customizer['sections']['settings']['fields']['settings']['items'] ?? []);
+/** The names listed at a path of the customizer config. */
+$names = static function (string ...$path) use ($customizer): array {
+    $node = $customizer;
+    foreach ($path as $part) {
+        $node = is_array($node) ? $node[$part] ?? null : null;
+    }
+
+    return is_array($node) ? array_keys($node) : [];
+};
+
+$items = $names('sections', 'settings', 'fields', 'settings', 'items');
 $missingItems = array_values(array_diff(ProtectedKeys::MENU_ITEMS, $items));
 $report('menu_items', $missingItems === [] ? 'ok' : 'drift', ['missing' => $missingItems]);
 
-$panels = array_keys($customizer['panels'] ?? []);
+$panels = $names('panels');
 $hidden = PanelFields::hiddenPanels($customizer);
 $missingPanels = array_values(array_diff($hidden, $panels));
 $newSubPanels = array_values(array_diff($hidden, ProtectedKeys::PANELS));

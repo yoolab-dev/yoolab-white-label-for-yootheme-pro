@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WhiteLabel\Listener;
 
+use WhiteLabel\Guard;
 use WhiteLabel\Platform;
 use YOOtheme\Config;
 
@@ -15,7 +16,7 @@ use YOOtheme\Config;
  */
 final class ApiKeyListener
 {
-    private const PATH = 'customizer.config.yootheme_apikey';
+    private const string PATH = 'customizer.config.yootheme_apikey';
 
     public function __construct(
         private readonly Config $config,
@@ -28,7 +29,8 @@ final class ApiKeyListener
             return;
         }
 
-        if ($this->platform->settings()->hideTechnical && $this->platform->isClient()) {
+        // Nobody knows who is looking after a fault: then the key stays out of the page.
+        if (Guard::run('api key', fn(): bool => $this->platform->settings()->hideTechnical && $this->platform->isClient(), true)) {
             $this->config->del(self::PATH);
         }
     }

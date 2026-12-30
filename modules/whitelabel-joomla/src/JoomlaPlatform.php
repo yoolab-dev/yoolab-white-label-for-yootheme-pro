@@ -11,6 +11,7 @@ use Joomla\Database\DatabaseInterface;
 use WhiteLabel\Platform;
 use WhiteLabel\ProtectedKeyStore;
 use WhiteLabel\Settings;
+use WhiteLabel\Typed;
 use YOOtheme\Config;
 
 use function YOOtheme\app;
@@ -30,7 +31,7 @@ final class JoomlaPlatform implements Platform
     {
         if ($this->settings === null) {
             $plugin = PluginHelper::getPlugin('system', 'whitelabel');
-            $params = is_object($plugin) && isset($plugin->params) ? json_decode((string) $plugin->params, true) : [];
+            $params = is_object($plugin) && isset($plugin->params) ? json_decode(Typed::string($plugin->params), true) : [];
             $params = is_array($params) ? $params : [];
 
             $this->settings = Settings::from($params + [Settings::AGENCY_CAPABILITY => self::AGENCY_DEFAULT], self::locks());
@@ -58,7 +59,7 @@ final class JoomlaPlatform implements Platform
 
     public function storedThemeConfig(): array
     {
-        return self::styleConfig((int) app(Config::class)->get('theme.id'));
+        return Typed::map(self::styleConfig(Typed::int(app(Config::class)->get('theme.id'))));
     }
 
     /**
@@ -72,14 +73,14 @@ final class JoomlaPlatform implements Platform
         $db = Factory::getContainer()->get(DatabaseInterface::class);
         $element = 'yootheme';
         $folder = 'system';
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName('custom_data'))
             ->from($db->quoteName('#__extensions'))
             ->where($db->quoteName('element') . ' = :element')
             ->where($db->quoteName('folder') . ' = :folder')
             ->bind(':element', $element)
             ->bind(':folder', $folder);
-        $storage = json_decode((string) $db->setQuery($query)->loadResult(), true);
+        $storage = json_decode(Typed::string($db->setQuery($query)->loadResult()), true);
 
         return ProtectedKeyStore::merge(is_array($storage) ? ($storage[ProtectedKeyStore::STORAGE_KEY] ?? null) : null);
     }
@@ -93,7 +94,7 @@ final class JoomlaPlatform implements Platform
     public static function styleConfig(int $id): array
     {
         $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName('params'))
             ->from($db->quoteName('#__template_styles'));
         if ($id > 0) {
@@ -105,8 +106,8 @@ final class JoomlaPlatform implements Platform
                 ->bind(':template', $template)
                 ->order($db->quoteName('home') . ' DESC, ' . $db->quoteName('id'));
         }
-        $params = json_decode((string) $db->setQuery($query, 0, 1)->loadResult(), true);
-        $config = is_array($params) ? json_decode((string) ($params['config'] ?? ''), true) : null;
+        $params = json_decode(Typed::string($db->setQuery($query, 0, 1)->loadResult()), true);
+        $config = is_array($params) ? json_decode(Typed::string($params['config'] ?? ''), true) : null;
 
         return is_array($config) ? $config : [];
     }

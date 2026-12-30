@@ -3,6 +3,7 @@
 // Joomla e2e fixtures, run inside the Joomla container: php joomla-fixtures.php <mode>
 //   reset    - back up the YOOtheme style params and update-site key once; clear plugin params and
 //              cache files; enable the plugin. Prints {"theme_id", "extension_id"}.
+//   info     - print {"theme_id", "extension_id"}
 //   sentinel - webp=false and the e2e third-party field in the style config; a marker key on the
 //              YOOtheme update site
 //   state    - print webp, the last legitimate change and the update-site key
@@ -99,6 +100,10 @@ switch ($mode) {
         echo json_encode(['theme_id' => $themeId, 'extension_id' => $extensionId, 'update_site_id' => $siteId]);
         break;
 
+    case 'info':
+        echo json_encode(['theme_id' => $themeId, 'extension_id' => $extensionId]);
+        break;
+
     case 'news':
         $store(array_diff_key($storage(), ['news' => 1]));
         echo json_encode(['ok' => true]);
@@ -113,6 +118,8 @@ switch ($mode) {
         $pa = $params();
         $co = $config();
         $co['webp'] = false;
+        // Without it YOOtheme takes the config for one of an old version and rewrites it.
+        $co['version'] ??= (string) simplexml_load_file('/var/www/html/templates/yootheme/templateDetails.xml')->version;
         $co['whitelabel_e2e_field'] = 'E2E-SENTINEL';
         unset($co['yootheme_apikey']);
         $pa['config'] = json_encode($co, JSON_UNESCAPED_SLASHES);

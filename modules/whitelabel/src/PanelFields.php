@@ -26,8 +26,7 @@ final class PanelFields
         $hidden = ProtectedKeys::PANELS;
 
         for ($i = 0; $i < count($hidden); $i++) {
-            $fields = $panels[$hidden[$i]]['fields'] ?? null;
-            foreach (self::flatten(is_array($fields) ? $fields : []) as $field) {
+            foreach (self::fields($panels, $hidden[$i]) as $field) {
                 $target = $field['panel'] ?? null;
                 if (($field['type'] ?? null) === 'button-panel' && is_string($target) && !in_array($target, $hidden, true)) {
                     $hidden[] = $target;
@@ -50,8 +49,7 @@ final class PanelFields
         $keys = [];
 
         foreach (self::hiddenPanels($customizer) as $panel) {
-            $fields = $panels[$panel]['fields'] ?? null;
-            foreach (self::flatten(is_array($fields) ? $fields : []) as $name => $field) {
+            foreach (self::fields($panels, $panel) as $name => $field) {
                 if (!in_array($field['type'] ?? null, self::NO_VALUE, true) && self::isKey($name)) {
                     $keys[$name] = true;
                 }
@@ -68,6 +66,18 @@ final class PanelFields
     public static function isKey(string $name): bool
     {
         return preg_match('/^[A-Za-z][A-Za-z0-9_\-]*(\.[A-Za-z0-9_\-]+)*$/', $name) === 1;
+    }
+
+    /**
+     * @param array<mixed> $panels
+     * @return array<string, array<mixed>>
+     */
+    private static function fields(array $panels, string $panel): array
+    {
+        $panel = $panels[$panel] ?? null;
+        $fields = is_array($panel) ? $panel['fields'] ?? null : null;
+
+        return self::flatten(is_array($fields) ? $fields : []);
     }
 
     /**

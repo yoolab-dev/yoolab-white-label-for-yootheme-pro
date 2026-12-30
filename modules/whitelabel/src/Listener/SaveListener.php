@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WhiteLabel\Listener;
 
+use WhiteLabel\Guard;
 use WhiteLabel\Log;
 use WhiteLabel\Platform;
 use WhiteLabel\ProtectedKeyStore;
@@ -17,6 +18,11 @@ use YOOtheme\Storage;
  */
 final class SaveListener
 {
+    /** The entry files say the same when the plugin could not start. */
+    public const string REFUSED = 'White Label could not check this change, so nothing was saved. Please tell your agency.';
+
+    public const string OUTDATED = 'YOOtheme was updated after this page was opened, so nothing was saved. Please reload the page.';
+
     public function __construct(
         private readonly Platform $platform,
         private readonly Storage $storage,
@@ -28,15 +34,32 @@ final class SaveListener
      */
     public function handle(array $values): array
     {
-        $settings = $this->platform->settings();
-
-        if (!$settings->hideTechnical || !$this->platform->isClient()) {
+        // A fault costs a client the save, never the agency's settings. Someone who cannot be told apart counts as a client.
+        $client = Guard::run('save guard', fn(): bool => $this->platform->settings()->hideTechnical && $this->platform->isClient(), true);
+        if (!$client) {
             return $values;
         }
 
+        try {
+            return $this->guard($values);
+        } catch (Exception $e) {
+            throw $e; // an answer for the client, not a fault
+        } catch (\Throwable $e) {
+            Guard::log('save guard', $e);
+
+            throw new Exception(503, self::REFUSED);
+        }
+    }
+
+    /**
+     * @param array<mixed> $values
+     * @return array<mixed>
+     */
+    private function guard(array $values): array
+    {
         $stored = $this->platform->storedThemeConfig();
         if (SaveGuard::outdated($values, $stored)) {
-            throw new Exception(409, 'YOOtheme was updated after this page was opened, so nothing was saved. Please reload the page.');
+            throw new Exception(409, self::OUTDATED);
         }
         $result = SaveGuard::apply($values, $stored, ProtectedKeyStore::load($this->storage));
 

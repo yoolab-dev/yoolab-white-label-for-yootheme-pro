@@ -7,6 +7,8 @@
 # closes only that one, so different targets can run at the same time.
 #
 # Usage: tests/e2e/run.sh [wordpress|joomla|joomla54|all]   (default: all, one after the other)
+#   PLAYWRIGHT_CLI: another browser program with the same commands, for Firefox and WebKit.
+#   faults.py (faults, and requests past the browser) and upgrade.sh run on their own.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -22,13 +24,13 @@ if [[ "$target" == all ]]; then
 fi
 cli="${PLAYWRIGHT_CLI:-$HOME/.claude/node_modules/.bin/playwright-cli}"
 session="whitelabel-e2e-$target"
-compose=(docker compose -f "$root/tests/e2e/lab/docker-compose.yml")
-wp_base=http://localhost:8480
-tw_base=http://localhost:8485
-j_base=http://localhost:8490
+compose=("$root/tests/e2e/lab/compose.sh")
+wp_base=http://localhost:8910
+tw_base=http://localhost:8915
+j_base=http://localhost:8911
 platform="$target"
 if [[ "$target" == joomla54 ]]; then
-    j_base=http://localhost:8491
+    j_base=http://localhost:8912
     platform=joomla
 fi
 brand="Acme E2E"
@@ -49,7 +51,7 @@ container() {
 # --- WordPress helpers (wp-cli shares /var/www/html with the wordpress container)
 wp_slug=yoolab-white-label-for-yootheme-pro
 wp_plugin_dir=/var/www/html/wp-content/plugins/$wp_slug
-wp() { "${compose[@]}" --profile tools run --rm -T wp-cli wp "$@" 2>/dev/null; }
+wp() { "${compose[@]}" run --rm -T wp-cli wp "$@" 2>/dev/null; }
 wp_fixture() {
     docker cp "$root/tests/e2e/fixtures.php" "$wp_cid":/var/www/html/whitelabel-fixtures.php
     wp eval-file /var/www/html/whitelabel-fixtures.php "$1" | tail -1
@@ -57,6 +59,8 @@ wp_fixture() {
 }
 
 # --- Throwaway WordPress (child-theme activation; it switches the theme)
+YOOTHEME_ZIPS="$("$root/tests/e2e/lab/compose.sh" zips)"
+export YOOTHEME_ZIPS
 tw=(docker compose -f "$root/tests/e2e/throwaway/docker-compose.yml")
 tw_up=0
 twp() { "${tw[@]}" --profile tools run --rm -T wp-cli wp "$@" 2>/dev/null; }
@@ -77,6 +81,7 @@ j_user=whitelabel_e2e_client
 cleanup() {
     if [[ "$tw_up" -eq 1 ]]; then "${tw[@]}" down -v --remove-orphans >/dev/null 2>&1 || true; fi
     rm -rf "$work"
+    rm -f "$root/.playwright/$session.zip"
     (cd "$root" && "$cli" -s="$session" close >/dev/null 2>&1 || true)
     if [[ -n "${wp_cid:-}" ]]; then
         wp_fixture cleanup >/dev/null || true
@@ -109,8 +114,8 @@ run() {
     local attempt status
     for attempt in 1 2; do
         # A dialog left open by the previous script (beforeunload) blocks every command; dismiss it.
-        taskset -c 0-7 "$cli" -s="$session" dialog-accept >/dev/null 2>&1 || true
-        taskset -c 0-7 "$cli" -s="$session" --raw run-code --filename="$code" >"$work/out" || true
+        "$cli" -s="$session" dialog-accept >/dev/null 2>&1 || true
+        "$cli" -s="$session" --raw run-code --filename="$code" >"$work/out" || true
         status=0
         # shellcheck disable=SC2016 # the ${...} below is JavaScript, not shell
         node -e '
@@ -159,12 +164,12 @@ log_checks() {
 
 mkdir -p "$root/.playwright"
 cd "$root"
-taskset -c 0-7 "$cli" -s="$session" open about:blank >/dev/null
+"$cli" -s="$session" open about:blank >/dev/null
 
 if [[ "$target" == wordpress ]]; then
     wp_cid="$(container wordpress)"
     echo "== WordPress: build and install"
-    "$root/bin/build.sh" wordpress >/dev/null
+    "$root/bin/build.sh" wordpress 0.0.0-dev >/dev/null
     docker exec "$wp_cid" rm -rf "$wp_plugin_dir"
     docker cp "$root/dist/wordpress/$wp_slug" "$wp_cid":"$wp_plugin_dir"
     docker cp "$root/tests/e2e/thirdparty" "$wp_cid":"$wp_plugin_dir/modules/e2e-thirdparty"
@@ -221,7 +226,9 @@ if [[ "$target" == wordpress ]]; then
 
     echo "== WordPress: child theme (download)"
     shot_id="$(json_field "$media" screenshot)"
-    child_zip="$work/$slug.zip"
+    # Below the current directory: Firefox and WebKit run in a container that sees nothing else.
+    child_zip="$root/.playwright/$session.zip"
+    rm -f "$child_zip"
     run child-theme.e2e.js wordpress-child-theme -e "s#SCREENSHOT_ID#${shot_id}#g" -e "s#DOWNLOAD_PATH#${child_zip}#g" -e "s#SLUG_VALUE#${slug}#g"
     if [[ -f "$child_zip" ]]; then
         style="$(unzip -p "$child_zip" "$slug/style.css")"
@@ -297,7 +304,7 @@ if [[ "$platform" == joomla ]]; then
     # Two Joomla targets may run at the same time and share dist/.
     (
         flock 9
-        "$root/bin/build.sh" joomla >/dev/null
+        "$root/bin/build.sh" joomla 0.0.0-dev >/dev/null
         docker cp "$root/dist/$wp_slug-joomla-0.0.0-dev.zip" "$j_cid":/tmp/whitelabel-joomla.zip
     ) 9>"$root/.playwright/build.lock"
     joomla_cli extension:install --path=/tmp/whitelabel-joomla.zip | grep -o 'Extension installed successfully' || { echo "e2e: Joomla install failed" >&2; exit 2; }
