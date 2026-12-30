@@ -4,16 +4,21 @@ copy is taken away or cut short, as an update that stopped halfway does, and som
 visitors get the page, the agency can save, and a client neither changes a protected setting nor receives the API key.
 All of it is undone again, also when the script stops.
 
-Usage: python3 tests/e2e/faults.py <wordpress|joomla|joomla54> [guard]   (guard: only the healthy plugin)
+Usage: python3 tests/e2e/faults.py <wordpress|joomla|joomla54|all> [guard]   (all: at the same time · guard: only the healthy plugin)
   Installs dist/'s zip of VERSION (default 0.0.0-dev) first.
 """
 
 import json
 import re
 import signal
+import subprocess
 import sys
-import time
 from pathlib import Path
+
+if sys.argv[1:2] == ["all"]:
+    sites = [subprocess.Popen([sys.executable, __file__, target, *sys.argv[2:]]) for target in ("wordpress", "joomla", "joomla54")]
+    signal.signal(signal.SIGTERM, lambda *_: [one.terminate() for one in sites])
+    sys.exit(max(abs(one.wait()) for one in sites))
 
 sys.path.insert(0, str(Path(__file__).parent))
 import site_under_test as site  # noqa: E402
@@ -24,8 +29,7 @@ from site_under_test import (  # noqa: E402
 def look(name, locked=False, refused=False, agency=True, brand=True):
     """locked: the plugin could not start; refused: a client's save is turned away, not only cleaned; agency: False when nobody can tell who saves,
     so that everyone counts as a client."""
-    print(f"{site.passed} passed, {site.failed} failed; next: {name}", file=sys.stderr, flush=True)
-    time.sleep(3)  # OPcache looks at files again every 2 s
+    print(f"{TARGET}: {site.passed} passed, {site.failed} failed; next: {name}", file=sys.stderr, flush=True)
     fixture("sentinel")
     before = fixture("state")
     mark = log_mark()
@@ -126,6 +130,7 @@ FAULTS = (  # file, function, what changes
 )
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # so that a stopped run repairs the site too
 try:
+    site.look_at_files(every_request=True)
     look("healthy")
     if "guard" not in sys.argv[2:]:
         for file, function, changes in FAULTS:
@@ -146,6 +151,7 @@ try:
         look("repaired")
 finally:
     repair()
+    site.look_at_files(every_request=False)
     fixture("cleanup")
 print(f"{TARGET} faults: {site.passed} passed, {site.failed} failed")
 sys.exit(1 if site.failed else 0)

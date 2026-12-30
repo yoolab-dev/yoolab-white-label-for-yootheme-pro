@@ -10,7 +10,7 @@ failed=0
 passed=0
 
 compose() { "$here/lab/compose.sh" "$@"; }
-wp() { compose run --rm -T wp-cli wp "$@" 2>/dev/null; }
+wp() { compose exec -T wp-cli wp "$@" 2>/dev/null; }
 prefix() { if [[ "$1" == wordpress ]]; then echo wp_; else compose exec -T "$1" php -r 'include "configuration.php"; echo (new JConfig)->dbprefix;'; fi; }
 sql() { # <site> [statement]: the statement, or stdin; #__ is the site's prefix
     local statement="${2-}"

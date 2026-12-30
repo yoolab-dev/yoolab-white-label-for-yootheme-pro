@@ -148,7 +148,7 @@ bin/build.sh all 0.6.0  # dist/: both zips, their update files and SBOMs, SHA256
 bin/audit <dir>         # check an unpacked YOOtheme release before supporting it (exit 1 = drift)
 tests/e2e/lab/setup.sh  # start the test sites (Docker) and install YOOtheme Pro on them
 tests/e2e/run.sh        # browser checks on those sites
-tests/e2e/faults.py wordpress   # requests past the browser, and the plugin broken in every way (also joomla, joomla54)
+python3 tests/e2e/faults.py all # requests past the browser, and the plugin broken in every way (or one site: wordpress, joomla, joomla54)
 VERSION=0.6.0 tests/e2e/upgrade.sh   # over the last release, then an update offered and installed by the CMS
 ```
 
@@ -166,7 +166,7 @@ version with `YOOTHEME_VERSION`). Remove it with `tests/e2e/lab/compose.sh down 
 3. restores the theme config and, on Joomla, the YOOtheme update-site key and quick icon module, deletes
    the test user and images, and removes the plugin.
 
-Different targets can run at the same time. The child theme is installed and activated on a **throwaway
+The sites run at the same time. The child theme is installed and activated on a **throwaway
 WordPress** (`tests/e2e/throwaway/`, port 8915), started for the run and removed with its volumes. A
 script that returns no results at all (a stalled browser) is run once more and logged as `RETRY`;
 assertion failures are never retried.

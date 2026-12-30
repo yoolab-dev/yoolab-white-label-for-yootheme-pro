@@ -6,7 +6,7 @@
 # deleted, plugin disabled and removed. Uses its own headless playwright-cli session per target and
 # closes only that one, so different targets can run at the same time.
 #
-# Usage: tests/e2e/run.sh [wordpress|joomla|joomla54|all]   (default: all, one after the other)
+# Usage: tests/e2e/run.sh [wordpress|joomla|joomla54|all]   (default: all, at the same time; the output comes site by site)
 #   PLAYWRIGHT_CLI: another browser program with the same commands, for Firefox and WebKit.
 #   faults.py (faults, and requests past the browser) and upgrade.sh run on their own.
 set -euo pipefail
@@ -19,7 +19,18 @@ if [[ ! "$target" =~ ^(wordpress|joomla|joomla54|all)$ ]]; then
 fi
 if [[ "$target" == all ]]; then
     status=0
-    for t in wordpress joomla joomla54; do "${BASH_SOURCE[0]}" "$t" || status=1; done
+    out="$(mktemp -d)"
+    declare -A jobs=()
+    trap 'rm -rf "${out:?}"' EXIT
+    trap 'kill "${jobs[@]}" 2>/dev/null; wait; exit 1' INT TERM # each site cleans up after itself
+    for t in wordpress joomla joomla54; do
+        "${BASH_SOURCE[0]}" "$t" >"$out/$t" 2>&1 &
+        jobs[$t]=$!
+    done
+    for t in wordpress joomla joomla54; do
+        wait "${jobs[$t]}" || status=1
+        cat "$out/$t"
+    done
     exit "$status"
 fi
 cli="${PLAYWRIGHT_CLI:-$HOME/.claude/node_modules/.bin/playwright-cli}"
@@ -51,7 +62,7 @@ container() {
 # --- WordPress helpers (wp-cli shares /var/www/html with the wordpress container)
 wp_slug=yoolab-white-label-for-yootheme-pro
 wp_plugin_dir=/var/www/html/wp-content/plugins/$wp_slug
-wp() { "${compose[@]}" run --rm -T wp-cli wp "$@" 2>/dev/null; }
+wp() { docker exec "$cli_cid" wp "$@" 2>/dev/null; }
 wp_fixture() {
     docker cp "$root/tests/e2e/fixtures.php" "$wp_cid":/var/www/html/whitelabel-fixtures.php
     wp eval-file /var/www/html/whitelabel-fixtures.php "$1" | tail -1
@@ -167,6 +178,7 @@ cd "$root"
 "$cli" -s="$session" open about:blank >/dev/null
 
 if [[ "$target" == wordpress ]]; then
+    cli_cid="$(container wp-cli)"
     wp_cid="$(container wordpress)"
     echo "== WordPress: build and install"
     "$root/bin/build.sh" wordpress 0.0.0-dev >/dev/null
@@ -276,7 +288,7 @@ if [[ "$target" == wordpress ]]; then
     fi
 
     echo "== WordPress: plugin off"
-    # wp-cli runs in a throwaway container and can fail transiently; verify, retry once, else abort.
+    # Verify, retry once, else abort.
     for _ in 1 2; do
         wp plugin deactivate "$wp_slug" >/dev/null || true
         [[ "$(wp plugin get "$wp_slug" --field=status | tail -1)" == inactive ]] && break
