@@ -113,6 +113,8 @@ switch ($mode) {
         $pa = $params();
         $co = $config();
         $co['webp'] = false;
+        // Without it YOOtheme takes the config for one of an old version and rewrites it.
+        $co['version'] ??= (string) simplexml_load_file('/var/www/html/templates/yootheme/templateDetails.xml')->version;
         $co['whitelabel_e2e_field'] = 'E2E-SENTINEL';
         unset($co['yootheme_apikey']);
         $pa['config'] = json_encode($co, JSON_UNESCAPED_SLASHES);

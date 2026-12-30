@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace WhiteLabel\Listener;
 
 use WhiteLabel\CustomizerPruner;
+use WhiteLabel\Guard;
 use WhiteLabel\Log;
 use WhiteLabel\LogoAssets;
 use WhiteLabel\PanelFields;
@@ -31,13 +32,24 @@ final class CustomizerListener
         private readonly Storage $storage,
     ) {}
 
+    /** Two parts, so a fault in the brand does not uncover the panels. */
     public function handle(): void
+    {
+        Guard::run('brand', $this->brand(...));
+        Guard::run('panels', $this->hidePanels(...));
+    }
+
+    private function brand(): void
     {
         $settings = $this->platform->settings();
         $logo = $settings->logo !== '' ? $this->platform->imageUrl($settings->logo) : '';
 
         if ($settings->hasBrand() || $logo !== '') {
             $this->metadata->set('script:whitelabel-logo', LogoAssets::script($settings->brand, $logo));
+        }
+
+        if ($settings->helpUrl !== '') {
+            $this->config->set('customizer.help', $settings->helpUrl);
         }
 
         if ($settings->hasBrand()) {
@@ -51,11 +63,11 @@ final class CustomizerListener
                 Log::write('WARN', 'strings_unavailable', ['reason' => $e->getMessage()]);
             }
         }
+    }
 
-        if ($settings->helpUrl !== '') {
-            $this->config->set('customizer.help', $settings->helpUrl);
-        }
-
+    private function hidePanels(): void
+    {
+        $settings = $this->platform->settings();
         $customizer = $this->config->get('customizer');
         if (!is_array($customizer)) {
             return;
@@ -66,7 +78,7 @@ final class CustomizerListener
             ProtectedKeyStore::save($this->storage, PanelFields::keys($customizer));
         }
 
-        if ($this->platform->isClient() && ($settings->hideTechnical || $settings->hideHelp)) {
+        if (($settings->hideTechnical || $settings->hideHelp) && $this->platform->isClient()) {
             $this->config->set('customizer', CustomizerPruner::prune($customizer, $settings->hideTechnical, $settings->hideHelp));
         }
     }

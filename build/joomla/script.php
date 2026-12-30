@@ -47,7 +47,7 @@ return new class () implements ServiceProviderInterface {
                     ->where($db->quoteName('folder') . ' = :folder')
                     ->bind(':element', $element)
                     ->bind(':folder', $folder);
-                $storage = json_decode((string) $db->setQuery($query)->loadResult(), true);
+                $storage = json_decode(is_string($data = $db->setQuery($query)->loadResult()) ? $data : '', true);
                 if (is_array($storage) && array_key_exists('whitelabel_protected_keys', $storage)) {
                     unset($storage['whitelabel_protected_keys']);
                     $data = (string) json_encode($storage, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -73,9 +73,9 @@ return new class () implements ServiceProviderInterface {
 
                 $problems = [];
                 // Joomla ignores a minimum PHP in the install manifest; this is the only guard. The plugin's
-                // code targets PHP 8.3 and would break every request on older PHP with a parse error.
-                if (PHP_VERSION_ID < 80300) {
-                    $problems[] = 'PHP 8.3 or newer (this site runs ' . PHP_VERSION . ')';
+                // code targets PHP 8.4 and would break every request on older PHP with a parse error.
+                if (PHP_VERSION_ID < 80400) {
+                    $problems[] = 'PHP 8.4 or newer (this site runs ' . PHP_VERSION . ')';
                 }
                 // The oldest supported branch and the current one, at the releases that fixed the critical
                 // 2026 core advisories (CVE-2026-123214, CVE-2026-133347).

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WhiteLabel\Wordpress;
 
+use WhiteLabel\Guard;
 use WhiteLabel\IconAssets;
 
 /**
@@ -17,11 +18,12 @@ final class AdminIcon
 
     public function handle(): void
     {
-        $icon = $this->platform->settings()->icon;
-        $url = $icon !== '' ? $this->platform->imageUrl($icon) : '';
-
-        if ($url !== '') {
-            wp_add_inline_style('admin-bar', IconAssets::wordpress($url));
-        }
+        Guard::run('admin icon', function (): void {
+            $icon = $this->platform->settings()->icon;
+            $url = $icon !== '' ? $this->platform->imageUrl($icon) : '';
+            if ($url !== '') {
+                wp_add_inline_style('admin-bar', IconAssets::wordpress($url));
+            }
+        });
     }
 }

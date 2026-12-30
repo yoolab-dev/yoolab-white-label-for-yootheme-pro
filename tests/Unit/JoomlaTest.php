@@ -10,8 +10,8 @@ it('loads the classes with the plugin, before any event', function () {
     // onAfterInitialise: loading the autoloader there would replace the original error.
     $build = __DIR__ . '/../../build/joomla/';
 
-    expect(file_get_contents($build . 'services/provider.php'))->toContain("require_once dirname(__DIR__) . '/vendor/autoload.php';")
-        ->and(file_get_contents($build . 'src/Extension/WhiteLabel.php'))->not->toContain('vendor/autoload.php');
+    expect(file_get_contents($build . 'services/provider.php'))->toContain("\$autoload = dirname(__DIR__) . '/modules/whitelabel/autoload.php';")
+        ->and(file_get_contents($build . 'src/Extension/WhiteLabel.php'))->not->toContain('autoload.php');
 });
 
 it('maps the literal names Joomla translates to the brand', function () {

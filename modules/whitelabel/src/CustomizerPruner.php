@@ -14,12 +14,9 @@ final class CustomizerPruner
     public static function prune(array $customizer, bool $hideTechnical, bool $hideHelp): array
     {
         if ($hideTechnical) {
-            foreach (ProtectedKeys::MENU_ITEMS as $item) {
-                unset($customizer['sections']['settings']['fields']['settings']['items'][$item]);
-            }
-            foreach (PanelFields::hiddenPanels($customizer) as $panel) {
-                unset($customizer['panels'][$panel]);
-            }
+            $hidden = PanelFields::hiddenPanels($customizer);
+            $customizer = self::without($customizer, ['sections', 'settings', 'fields', 'settings', 'items'], ProtectedKeys::MENU_ITEMS);
+            $customizer = self::without($customizer, ['panels'], $hidden);
         }
 
         if ($hideHelp) {
@@ -31,6 +28,25 @@ final class CustomizerPruner
         // YOOtheme renders a help button only where a `help` list exists, so removing every list
         // also removes the buttons and the hard-coded "Support Center" link of the help modal.
         return $hideHelp ? self::stripHelp($customizer) : $customizer;
+    }
+
+    /**
+     * @param array<mixed> $node
+     * @param list<string> $path
+     * @param list<string> $names removed from the list at $path
+     * @return array<mixed>
+     */
+    private static function without(array $node, array $path, array $names): array
+    {
+        $part = array_shift($path);
+        if ($part === null) {
+            return array_diff_key($node, array_flip($names));
+        }
+        if (is_array($node[$part] ?? null)) {
+            $node[$part] = self::without($node[$part], $path, $names);
+        }
+
+        return $node;
     }
 
     /**

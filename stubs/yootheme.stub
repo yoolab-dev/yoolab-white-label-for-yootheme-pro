@@ -55,3 +55,15 @@ class Metadata
  * @return T
  */
 function app(string $id) {}
+
+class Event
+{
+    public static function on(string $event, callable $listener, int $priority = 0): void {}
+}
+
+namespace YOOtheme\Http;
+
+class Exception extends \Exception
+{
+    public function __construct(int $code, string $message = '') {}
+}

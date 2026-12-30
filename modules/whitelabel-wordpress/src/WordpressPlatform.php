@@ -6,6 +6,7 @@ namespace WhiteLabel\Wordpress;
 
 use WhiteLabel\Platform;
 use WhiteLabel\Settings;
+use WhiteLabel\Typed;
 
 final class WordpressPlatform implements Platform
 {
@@ -51,9 +52,7 @@ final class WordpressPlatform implements Platform
 
     public function storedThemeConfig(): array
     {
-        $stored = json_decode((string) get_theme_mod('config', '{}'), true);
-
-        return is_array($stored) ? $stored : [];
+        return Typed::map(json_decode(Typed::string(get_theme_mod('config', '{}')), true));
     }
 
     public function imageUrl(string $ref): string

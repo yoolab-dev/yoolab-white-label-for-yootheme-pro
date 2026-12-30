@@ -78,7 +78,9 @@ namespace Joomla\CMS\User {
 }
 
 namespace Joomla\CMS\Application {
-    class CMSApplication
+    interface CMSApplicationInterface {}
+
+    class CMSApplication implements CMSApplicationInterface
     {
         public function enqueueMessage(string $msg, string $type = 'message'): void {}
         public function isClient(string $identifier): bool {}
@@ -116,10 +118,17 @@ namespace Joomla\CMS\Uri {
     }
 }
 
+namespace Joomla\CMS\Extension {
+    interface PluginInterface {}
+}
+
 namespace Joomla\CMS\Plugin {
-    abstract class CMSPlugin
+    abstract class CMSPlugin implements \Joomla\CMS\Extension\PluginInterface
     {
-        public function getApplication(): \Joomla\CMS\Application\CMSApplication {}
+        /** @param array<string, mixed> $config */
+        public function __construct(\Joomla\Event\DispatcherInterface $dispatcher, array $config = []) {}
+        public function setApplication(\Joomla\CMS\Application\CMSApplicationInterface $application): void {}
+        protected function getApplication(): ?\Joomla\CMS\Application\CMSApplicationInterface {}
     }
 
     class PluginHelper
@@ -129,6 +138,11 @@ namespace Joomla\CMS\Plugin {
 }
 
 namespace Joomla\Event {
+    interface DispatcherInterface
+    {
+        public function addListener(string $eventName, callable $callback, int $priority = 0): bool;
+    }
+
     interface SubscriberInterface
     {
         /** @return array<string, string|array{0: string, 1: int}> */
