@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.5.1] - 2026-12-30
+
+### Security
+
+- **A client could reset protected settings.** Two ways past the save guard are closed. They put a setting back to
+  YOOtheme's default, WebP images for example; a client could neither choose a value for it nor read the API key:
+  - a customizer save that named an older YOOtheme version, or none, made YOOtheme rewrite the settings after the guard
+    had checked them. Such a save by a client is now refused, with a message to reload the page;
+  - on Joomla, the template style form was not checked when it carried no readable settings. The protected ones now stay.
+- **Joomla:** through the same form a client could store settings that YOOtheme cannot read, and every page of the site
+  then answered with an error. They are now replaced by readable ones.
+
 ## [0.5.0] - 2026-12-24
 
 ### Changed

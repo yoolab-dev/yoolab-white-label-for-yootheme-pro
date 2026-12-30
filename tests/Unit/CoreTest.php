@@ -177,3 +177,32 @@ it('overrides the Joomla quick link masks with the agency icon', function () {
         ->and($css)->toContain('.yo-quicklink-cpanel.yo-quicklink-cpanel{background-color:currentColor;-webkit-mask:url(')
         ->and($css)->toContain('center/contain no-repeat');
 });
+
+it('notices a config that YOOtheme would rewrite as an old one', function (array $values, array $stored, bool $outdated) {
+    expect(SaveGuard::outdated($values, $stored))->toBe($outdated);
+})->with([
+    'the same version' => [['version' => '5.0.60'], ['version' => '5.0.60'], false],
+    'a newer one' => [['version' => '5.0.61'], ['version' => '5.0.60'], false],
+    'an older one' => [['version' => '1.0.0'], ['version' => '5.0.60'], true],
+    'none' => [[], ['version' => '5.0.60'], true],
+    'not a version' => [['version' => ['5']], ['version' => '5.0.60'], true],
+    'nothing stored yet' => [[], [], false],
+]);
+
+it('guards the params of a Joomla template style', function (string $params, ?array $config, array $reset) {
+    $stored = ['webp' => false, 'version' => '5.0.60', 'logo' => 'a'];
+    $result = SaveGuard::style($params, $stored, ['webp', 'avif']);
+    expect(json_decode(json_decode($result['params'], true)['config'], true))->toBe($config)
+        ->and($result['reset'])->toBe($reset);
+})->with([
+    'changed' => ['{"config":"{\"version\":\"5.0.60\",\"webp\":true,\"avif\":true,\"logo\":\"b\"}"}', ['version' => '5.0.60', 'webp' => false, 'logo' => 'b'], ['webp']],
+    'no config' => ['{"yootheme":"true"}', ['webp' => false, 'version' => '5.0.60'], ['webp']],
+    'unreadable' => ['{"config":"{"}', ['webp' => false, 'version' => '5.0.60'], ['webp']],
+    'a number' => ['{"config":"5"}', ['webp' => false, 'version' => '5.0.60'], ['webp']],
+    'a list' => ['{"config":{"webp":true}}', ['webp' => false, 'version' => '5.0.60'], ['webp']],
+    'no params at all' => ['', ['webp' => false, 'version' => '5.0.60'], ['webp']],
+]);
+
+it('leaves a style without settings alone', function () {
+    expect(SaveGuard::style('{"yootheme":"true"}', [], ['webp']))->toBeNull();
+});
