@@ -3,6 +3,7 @@
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 slug=yoolab-white-label-for-yootheme-pro
+lab=whitelabel-hardening-lab
 declare -A base=([wordpress]=http://localhost:8910 [joomla]=http://localhost:8911 [joomla54]=http://localhost:8912)
 declare -A database=([wordpress]=wordpress [joomla]=joomla6 [joomla54]=joomla54)
 declare -A folder=([wordpress]="wp-content/plugins/$slug" [joomla]=plugins/system/whitelabel [joomla54]=plugins/system/whitelabel)
@@ -44,5 +45,22 @@ switch() { # <site> <on|off>; Joomla in the database, because 5.4 has no extensi
         sql "$1" "UPDATE #__extensions SET enabled = $([[ $2 == on ]] && echo 1 || echo 0) WHERE element = 'whitelabel' AND folder = 'system'"
     fi
 }
-log_since() { compose logs --since "$2" "$1" 2>&1; } # <site> <time>: the web server's and PHP's log
-now() { date -u +%FT%TZ; }
+log_mark() { # <site>: writes a line of its own into the site's log, and prints it
+    local line="e2e-$EPOCHSECONDS-$RANDOM$RANDOM$RANDOM"
+    docker exec "$lab-$1-1" sh -c 'echo "$1" >/proc/1/fd/2' sh "$line"
+    echo "$line"
+}
+log_since() { # <site> <that line>: what the web server and PHP logged after it. Docker collects the output with a delay: a second line, written now, shows that nothing is missing
+    local end from="${2#e2e-}" text
+    end="$(log_mark "$1")"
+    for _ in $(seq 200); do
+        if text="$(docker logs --since "${from%%-*}" "$lab-$1-1" 2>&1 | awk -v from="$2" -v to="$end" \
+            'index($0, to) { end = 1 } start && !end { print } index($0, from) { start = 1 } END { exit !(start && end) }')"; then
+            echo "$text"
+            return
+        fi
+        sleep 0.05
+    done
+    echo "FAIL $1: the log does not show the lines written into it" >&2
+    return 1
+}

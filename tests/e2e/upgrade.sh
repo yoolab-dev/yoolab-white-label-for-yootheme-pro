@@ -86,7 +86,7 @@ for site in $sites; do
     saved="$(setting "$site")"
     check "$site $from does its work" works "$site"
 
-    since="$(now)"
+    since="$(log_mark "$site")"
     install_zip "$site" "$root/dist/$slug-$kind-$version.zip"
     sleep 3
     check "$site $version installed over it, still on" [ "$(installed "$site")" = "$version active" ]
@@ -137,7 +137,8 @@ PHP
     check "$site layouts untouched by the update" [ "$(layouts "$site")" = "$before" ]
     check "$site does its work after the update" works "$site"
     check "$site setting kept by the update" [ "$(setting "$site")" = "$saved" ]
-    errors="$(log_since "$site" "$since" | grep -E 'PHP (Fatal|Warning|Parse|Deprecated|Notice)|"event":"failed"' | grep -i whitelabel || true)"
+    logged="$(log_since "$site" "$since")"
+    errors="$(grep -E 'PHP (Fatal|Warning|Parse|Deprecated|Notice)|"event":"failed"' <<<"$logged" | grep -i whitelabel || true)"
     check "$site no PHP errors from the plugin ${errors:0:600}" [ -z "$errors" ]
 done
 finish
