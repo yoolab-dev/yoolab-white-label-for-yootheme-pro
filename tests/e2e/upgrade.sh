@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Upgrade test on the lab's sites, the way a site owner does it:
-#   1. the published release FROM is installed and a page shows its images through it;
+#   1. the published release FROM is installed and does its work (the agency's name, the save guard);
 #   2. the zip in dist/ is installed over it: still active, layouts untouched, same page, new code running;
 #   3. a made-up later version is offered by the update file and installed by the CMS's own updater, and a
 #      package that does not match its checksum is refused.
@@ -44,9 +44,9 @@ layouts() { # <site>: a fingerprint of every saved page
     if [[ "$1" == wordpress ]]; then sql "$1" "SELECT COUNT(*), SUM(CRC32(post_content)) FROM #__posts WHERE post_status != 'auto-draft'"; else sql "$1" "SELECT COUNT(*), SUM(CRC32(\`fulltext\`)), SUM(CRC32(introtext)) FROM #__content"; fi
 }
 # shellcheck disable=SC2329 # called through check
-works() { shows "$(get "$(page_url "$1")")" "${2:-edge}"; } # <site> [kind of addresses]
+works() { python3 "$here/works.py" "$1" "${2:-brand}"; } # <site> [off]
 setting() { # <site>: ours, as saved
-    if [[ "$1" == wordpress ]]; then wp eval 'echo json_decode((string) get_theme_mod("config"), true)["white_label"];'; else sql "$1" "SELECT params FROM #__template_styles WHERE template = 'yootheme' AND home = '1'" | grep -oE 'white_label[^,}]*' | grep -oE '"(on|cache)' | tr -d '"'; fi
+    if [[ "$1" == wordpress ]]; then wp option get whitelabel --format=json; else sql "$1" "SELECT params FROM #__extensions WHERE element = 'whitelabel' AND folder = 'system'"; fi
 }
 publish() { # <site>: puts the later release where the site will look for it
     compose exec -T "$1" rm -rf release-test
@@ -67,8 +67,6 @@ joomla_update() { # <site>: Extensions → Update, as an administrator; prints t
 
 for site in $sites; do
     kind="$([[ $site == wordpress ]] && echo wordpress || echo joomla)"
-    fixtures "$site"
-    set_mode "$site" on
     # A clean start: uninstalled, so nothing of an earlier run counts as kept.
     before="$(layouts "$site")"
     if [[ "$site" == wordpress ]]; then
@@ -78,21 +76,23 @@ for site in $sites; do
         [[ -z "$id" ]] || compose exec -T -u www-data "$site" php cli/joomla.php extension:remove "$id" -n >/dev/null
     fi
     sleep 3 # OPcache
-    check "$site without the plugin: YOOtheme's addresses" works "$site" native
+    check "$site without the plugin: YOOtheme's own name" works "$site" off
 
     install_zip "$site" "$work/from/$slug-$kind-$from.zip"
     switch "$site" on
     sleep 3
     check "$site $from installed" [ "$(installed "$site")" = "$from active" ]
-    check "$site $from serves the images" works "$site"
+    python3 "$here/works.py" "$site" prepare
+    saved="$(setting "$site")"
+    check "$site $from does its work" works "$site"
 
     since="$(now)"
     install_zip "$site" "$root/dist/$slug-$kind-$version.zip"
     sleep 3
     check "$site $version installed over it, still on" [ "$(installed "$site")" = "$version active" ]
     check "$site layouts untouched" [ "$(layouts "$site")" = "$before" ]
-    check "$site setting kept" [ "$(setting "$site")" = on ]
-    check "$site still serves the images" works "$site"
+    check "$site setting kept" [ "$(setting "$site")" = "$saved" ]
+    check "$site still does its work" works "$site"
 
     publish "$site"
     if [[ "$site" == wordpress ]]; then
@@ -135,9 +135,9 @@ PHP
     sleep 3
     check "$site updated to $later by the CMS, still on" [ "$(installed "$site")" = "$later active" ]
     check "$site layouts untouched by the update" [ "$(layouts "$site")" = "$before" ]
-    check "$site serves the images after the update" works "$site"
-    check "$site setting kept by the update" [ "$(setting "$site")" = on ]
-    errors="$(log_since "$site" "$since" | grep -E 'PHP (Fatal|Warning|Parse|Deprecated|Notice)|"event":"failed"' | grep -iE "edge.?images|whitelabel" || true)"
+    check "$site does its work after the update" works "$site"
+    check "$site setting kept by the update" [ "$(setting "$site")" = "$saved" ]
+    errors="$(log_since "$site" "$since" | grep -E 'PHP (Fatal|Warning|Parse|Deprecated|Notice)|"event":"failed"' | grep -i whitelabel || true)"
     check "$site no PHP errors from the plugin ${errors:0:600}" [ -z "$errors" ]
 done
 finish

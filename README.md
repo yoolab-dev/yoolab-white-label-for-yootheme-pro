@@ -15,7 +15,7 @@ Changes: [`CHANGELOG.md`](CHANGELOG.md).
 | YOOtheme Pro | 5.0.60 (older 5.0.x have critical security flaws) | 5.0.60 |
 | WordPress | 6.4 | 7.2 |
 | Joomla | 5.4.12 or 6.2.2 | 5.4.12, 6.2.2 |
-| PHP | 8.3 | 8.3 (Joomla 5.4), 8.4 |
+| PHP | 8.4 | 8.4 |
 
 ## Install and update
 
@@ -28,13 +28,19 @@ Changes: [`CHANGELOG.md`](CHANGELOG.md).
 New versions:
 - **Joomla** offers them in the extension manager from 0.4.0 on. Coming from 0.3.2 or older, install
   the new zip over the old one once.
-- **WordPress** does not announce them: watch the repository's releases and upload the new zip over
-  the old one. The settings are kept.
+- **WordPress** shows them on the plugins screen from 0.6.0 on, with "update now" and automatic updates (off until you
+  turn them on). Coming from 0.5.0 or older, upload the new zip over the old one once. The settings are kept.
+- Neither CMS installs a file that does not match the checksum of the release. Check a download yourself: `SHA256SUMS`, or
+  `gh attestation verify <file> --repo yoolab-dev/yoolab-white-label-for-yootheme-pro` (from 0.6.0).
 - **WordPress, coming from 0.4.0 or older:** the plugin folder changed, so the older copy (folder
   `white-label`) shows as a second plugin. Activate the new one **first**, then deactivate and delete the
   older one. In that order the settings are kept; deleting the older one alone removes them.
 
 Without YOOtheme Pro active, the plugin does nothing (WordPress shows an admin notice).
+
+If a file of the plugin is missing or a part of it fails, the site and the agency go on, with YOOtheme's own name. Clients
+cannot change protected settings: their save keeps the old values or is refused with a message. The PHP error log gets one
+line that names the reason.
 
 ## What it does
 
@@ -135,17 +141,19 @@ Not renamed, by design:
 
 ```bash
 composer install
-composer check          # Pint, PHPStan level 8, Pest unit tests
-bin/build.sh all 0.4.0  # dist/: both zips, whitelabel-joomla-update.xml (Joomla's update feed:
-                        # attach it to EVERY release) and SHA256SUMS; same commit, same bytes
+composer check          # Pint, PHPStan level 10, Pest unit tests
+bin/build.sh all 0.6.0  # dist/: both zips, their update files and SBOMs, SHA256SUMS; attach all of it to
+                        # EVERY release (release.yml does); same commit, same bytes
 bin/audit <dir>         # check an unpacked YOOtheme release before supporting it (exit 1 = drift)
 tests/e2e/lab/setup.sh  # start the test sites (Docker) and install YOOtheme Pro on them
 tests/e2e/run.sh        # browser checks on those sites
+tests/e2e/faults.py wordpress   # requests past the browser, and the plugin broken in every way (also joomla, joomla54)
+VERSION=0.6.0 tests/e2e/upgrade.sh   # over the last release, then an update offered and installed by the CMS
 ```
 
-The lab (`tests/e2e/lab/`) is WordPress on port 8480, Joomla 6 on 8490 and Joomla 5.4 with PHP 8.3 on
-8491. It reads YOOtheme Pro from `../yootheme/yootheme_{wp,j}_<version>.zip` (not included; pick another
-version with `YOOTHEME_VERSION`). Remove it with `docker compose down -v` in that folder.
+The lab (`tests/e2e/lab/`) is WordPress on port 8910, Joomla 6 on 8911 and Joomla 5.4 on
+8912. It reads YOOtheme Pro from `../yootheme/yootheme_{wp,j}_<version>.zip` (not included; pick another
+version with `YOOTHEME_VERSION`). Remove it with `tests/e2e/lab/compose.sh down -v`.
 
 `tests/e2e/run.sh [wordpress|joomla|joomla54|all]` does the following on each site:
 1. builds and installs the plugin;
@@ -158,7 +166,7 @@ version with `YOOTHEME_VERSION`). Remove it with `docker compose down -v` in tha
    the test user and images, and removes the plugin.
 
 Different targets can run at the same time. The child theme is installed and activated on a **throwaway
-WordPress** (`tests/e2e/throwaway/`, port 8485), started for the run and removed with its volumes. A
+WordPress** (`tests/e2e/throwaway/`, port 8915), started for the run and removed with its volumes. A
 script that returns no results at all (a stalled browser) is run once more and logged as `RETRY`;
 assertion failures are never retried.
 

@@ -2,11 +2,39 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-30
+
+**This version needs PHP 8.4 or newer.** On Joomla, look under *System → System Information*; on WordPress, under
+*Tools → Site Health → Info → Server*. With PHP 8.3, ask your host to switch the site to 8.4 first. Until then your site
+stays on 0.5.1, which keeps working but gets no more updates, security fixes included.
+
+### Added
+
+- **Notice of new versions on WordPress.** The plugins screen shows new releases, with WordPress's own "update now" and
+  automatic updates (off until you turn them on). The downloaded file must match the checksum of the release, or nothing
+  is installed. Versions up to 0.5.1 do not look for updates on WordPress: install this one by hand, once. Joomla already
+  shows new releases under *System → Update → Extensions*.
+- Each release comes with a list of what is inside it (SBOM, CycloneDX format) and a signed record of how it was built.
 
 ### Changed
 
+- **PHP 8.4 or newer is required** (it was 8.3). Neither CMS installs this version on an older PHP.
+- **A fault in the plugin no longer reaches the site, nor the agency's settings.** After an interrupted update or an error
+  in its code, pages, the dashboard and the customizer go on with YOOtheme's own name. A client's save then keeps the
+  protected settings or is refused with a message, and the API key stays out of the client's page.
 - **Author:** Yoolab (https://yoolab.dev, hello@yoolab.dev) in the plugin headers and the licence. Nothing changes on your site.
+
+## [0.5.1] - 2026-12-30
+
+### Security
+
+- **A client could reset protected settings.** Two ways past the save guard are closed. They put a setting back to
+  YOOtheme's default, WebP images for example; a client could neither choose a value for it nor read the API key:
+  - a customizer save that named an older YOOtheme version, or none, made YOOtheme rewrite the settings after the guard
+    had checked them. Such a save by a client is now refused, with a message to reload the page;
+  - on Joomla, the template style form was not checked when it carried no readable settings. The protected ones now stay.
+- **Joomla:** through the same form a client could store settings that YOOtheme cannot read, and every page of the site
+  then answered with an error. They are now replaced by readable ones.
 
 ## [0.5.0] - 2026-12-24
 

@@ -8,7 +8,6 @@ name: whitelabel-throwaway
 
 services:
   db:
-    cpuset: "0-7"
     image: mariadb:lts@sha256:b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021
     environment:
       MARIADB_ROOT_PASSWORD: throwaway-root
@@ -22,11 +21,10 @@ services:
       retries: 40
 
   wordpress:
-    cpuset: "0-7"
     image: wordpress:7.2.0-php8.4-apache@sha256:c81b13da3c29dd72bc8d54f989239b1d6c39b8bcf9901c3de08b0f159bdc973e
     depends_on:
       db: { condition: service_healthy }
-    ports: ["127.0.0.1:8485:80"]
+    ports: ["127.0.0.1:8915:80"]
     environment: &wp-env
       WORDPRESS_DB_HOST: db
       WORDPRESS_DB_USER: app
@@ -35,10 +33,9 @@ services:
       WORDPRESS_CONFIG_EXTRA: "define('WP_ENVIRONMENT_TYPE', 'local');"
     volumes:
       - html:/var/www/html
-      - ../../../../yootheme/yootheme_wp_${YOOTHEME_VERSION:-5.0.60}.zip:/pkg/yootheme_wp.zip:ro
+      - ${YOOTHEME_ZIPS:?set by run.sh}/yootheme_wp_${YOOTHEME_VERSION:-5.0.60}.zip:/pkg/yootheme_wp.zip:ro
 
   wp-cli:
-    cpuset: "0-7"
     image: wordpress:cli-php8.4@sha256:7da175c88b14338ff0ca9ae97171681b4c6254bec45a0c74fc8e939381835165
     profiles: [tools]
     user: "33:33"
@@ -46,7 +43,7 @@ services:
     environment: *wp-env
     volumes:
       - html:/var/www/html
-      - ../../../../yootheme/yootheme_wp_${YOOTHEME_VERSION:-5.0.60}.zip:/pkg/yootheme_wp.zip:ro
+      - ${YOOTHEME_ZIPS:?set by run.sh}/yootheme_wp_${YOOTHEME_VERSION:-5.0.60}.zip:/pkg/yootheme_wp.zip:ro
 
 volumes:
   db:

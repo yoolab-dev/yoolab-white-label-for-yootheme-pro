@@ -3,6 +3,7 @@
 // Joomla e2e fixtures, run inside the Joomla container: php joomla-fixtures.php <mode>
 //   reset    - back up the YOOtheme style params and update-site key once; clear plugin params and
 //              cache files; enable the plugin. Prints {"theme_id", "extension_id"}.
+//   info     - print {"theme_id", "extension_id"}
 //   sentinel - webp=false and the e2e third-party field in the style config; a marker key on the
 //              YOOtheme update site
 //   state    - print webp, the last legitimate change and the update-site key
@@ -97,6 +98,10 @@ switch ($mode) {
         $clearPlugin(1);
         $store(['news' => $newsHash] + $storage());
         echo json_encode(['theme_id' => $themeId, 'extension_id' => $extensionId, 'update_site_id' => $siteId]);
+        break;
+
+    case 'info':
+        echo json_encode(['theme_id' => $themeId, 'extension_id' => $extensionId]);
         break;
 
     case 'news':

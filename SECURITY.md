@@ -35,9 +35,15 @@ Only the latest release gets security fixes. Update before you report, if you ca
   `options.php` from anyone else; on Joomla, saving the plugin options requires the agency ACL action
   (default `core.admin`).
   Values are validated (length, `https` URL). `WHITELABEL_*` constants override them.
+- **Faults close the guard:** when the plugin breaks (an interrupted update, an error in its code), the site and the agency
+  go on without the brand. Clients keep the values of protected keys, or cannot save until it is repaired, and never get
+  the API key. The PHP error log names the fault.
+- **Older versions:** YOOtheme rewrites a config that names an older version. The guard refuses such a save from a client,
+  because the rewrite would change protected keys after the check.
 - **Output:** the brand name reaches inline CSS and an inline script only after escaping
   (`json_encode` with `JSON_HEX_*`, CSS string escaping).
 - **Secrets:** YOOtheme puts the API key in the customizer data it sends to the browser; for clients,
   the plugin removes it before the page is printed. The plugin never logs or exports the key; the guard
-  copies the stored value back without inspecting it. It sets no cookies and makes no external
-  requests.
+  copies the stored value back without inspecting it. It sets no cookies. Its only external
+  request asks GitHub for new versions of the plugin: WordPress twice a day at most, Joomla through its own updater. The
+  downloaded file must match the checksum of the release.
