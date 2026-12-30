@@ -8,14 +8,14 @@
 # github.com, Joomla through the update address in its database. Not covered: GitHub's own redirects.
 #
 # Usage: bin/build.sh all <version> && VERSION=<version> tests/e2e/upgrade.sh [wordpress|joomla|joomla54|all]
-#   FROM=0.5.0 (default) · needs gh to download that release
+#   FROM=0.5.1 (default) · needs gh to download that release
 set -euo pipefail
 # shellcheck source=tests/e2e/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 sites="${1:-all}"
 [[ "$sites" != all ]] || sites="wordpress joomla joomla54"
 version="${VERSION:-0.0.0-dev}"
-from="${FROM:-0.5.0}"
+from="${FROM:-0.5.1}"
 later=9.9.9
 repo=yoolab-dev/yoolab-white-label-for-yootheme-pro
 work="$(mktemp -d)"
