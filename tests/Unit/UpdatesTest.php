@@ -12,7 +12,7 @@ const PLUGIN = 'yoolab-white-label-for-yootheme-pro/yoolab-white-label-for-yooth
 /** @param array<string, mixed> $changes */
 function feed(array $changes = []): string
 {
-    return (string) json_encode($changes + ['version' => '9.8.7', 'sha256' => hash('sha256', 'zip'), 'requires' => '6.4', 'requires_php' => '8.4', 'tested' => '7.2']);
+    return (string) json_encode($changes + ['version' => '9.8.7', 'sha256' => hash('sha256', 'zip'), 'requires' => '6.7', 'requires_php' => '8.4', 'tested' => '7.2']);
 }
 
 beforeEach(function () {

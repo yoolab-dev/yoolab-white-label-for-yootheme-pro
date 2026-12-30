@@ -18,11 +18,17 @@ stays on 0.5.1, which keeps working but gets no more updates, security fixes inc
 
 ### Changed
 
+- **WordPress 6.7 or newer is required** (it was 6.4).
 - **PHP 8.4 or newer is required** (it was 8.3). Neither CMS installs this version on an older PHP.
 - **A fault in the plugin no longer reaches the site, nor the agency's settings.** After an interrupted update or an error
   in its code, pages, the dashboard and the customizer go on with YOOtheme's own name. A client's save then keeps the
   protected settings or is refused with a message, and the API key stays out of the client's page.
 - **Author:** Yoolab (https://yoolab.dev, hello@yoolab.dev) in the plugin headers and the licence. Nothing changes on your site.
+
+### Fixed
+
+- WordPress networks (multisite): uninstalling removes the plugin's data on every site, not only on the main one.
+- **Joomla shows when an update fixes a vulnerability**, also to a site that skipped the release with the fix.
 
 ## [0.5.1] - 2026-12-30
 

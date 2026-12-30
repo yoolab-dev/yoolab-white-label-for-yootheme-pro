@@ -24,7 +24,7 @@ namespace Joomla\Database {
 
     interface DatabaseInterface
     {
-        public function getQuery(bool $new = false): QueryInterface;
+        public function createQuery(): QueryInterface;
         public function setQuery(QueryInterface|string $query, int $offset = 0, int $limit = 0): static;
         public function loadResult(): mixed;
         public function execute(): mixed;
@@ -126,7 +126,7 @@ namespace Joomla\CMS\Plugin {
     abstract class CMSPlugin implements \Joomla\CMS\Extension\PluginInterface
     {
         /** @param array<string, mixed> $config */
-        public function __construct(\Joomla\Event\DispatcherInterface $dispatcher, array $config = []) {}
+        public function __construct(array $config = []) {}
         public function setApplication(\Joomla\CMS\Application\CMSApplicationInterface $application): void {}
         protected function getApplication(): ?\Joomla\CMS\Application\CMSApplicationInterface {}
     }

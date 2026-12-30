@@ -13,7 +13,7 @@ Changes: [`CHANGELOG.md`](CHANGELOG.md).
 | | Minimum | Tested on |
 |---|---|---|
 | YOOtheme Pro | 5.0.60 (older 5.0.x have critical security flaws) | 5.0.60 |
-| WordPress | 6.4 | 7.2 |
+| WordPress | 6.7 | 7.2 |
 | Joomla | 5.4.12 or 6.2.2 | 5.4.12, 6.2.2 |
 | PHP | 8.4 | 8.4 |
 

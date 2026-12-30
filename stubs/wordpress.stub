@@ -14,6 +14,13 @@ function delete_transient(string $transient): bool {}
 function add_options_page(string $page_title, string $menu_title, string $capability, string $menu_slug, callable|string $callback = '', ?int $position = null): string|false {}
 const WP_PLUGIN_DIR = '';
 function is_multisite(): bool {}
+/**
+ * @param array{fields: 'ids', number: int} $args
+ * @return list<int>
+ */
+function get_sites(array $args): array {}
+function switch_to_blog(int $new_blog_id): bool {}
+function restore_current_blog(): bool {}
 function get_site_option(string $option, mixed $default_value = false): mixed {}
 function wp_delete_file(string $file): bool {}
 function add_action(string $hook_name, callable $callback, int $priority = 10, int $accepted_args = 1): bool {}
