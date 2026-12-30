@@ -11,7 +11,6 @@ use Joomla\CMS\Document\HtmlDocument;
 use Joomla\CMS\Event\Model\BeforeSaveEvent;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Plugin\CMSPlugin;
-use Joomla\Event\DispatcherInterface;
 use Joomla\Event\Priority;
 use Joomla\Event\SubscriberInterface;
 use WhiteLabel\Guard;
@@ -31,9 +30,9 @@ final class WhiteLabel extends CMSPlugin implements SubscriberInterface
      * @param \Closure(\Throwable): void $lock guards the customizer without any class of ours (services/provider.php)
      * @param \Closure(BeforeSaveEvent): void $refuse refuses a save by anyone but the agency, likewise
      */
-    public function __construct(DispatcherInterface $dispatcher, array $config, private readonly \Closure $lock, private readonly \Closure $refuse)
+    public function __construct(array $config, private readonly \Closure $lock, private readonly \Closure $refuse)
     {
-        parent::__construct($dispatcher, $config);
+        parent::__construct($config);
     }
 
     public static function getSubscribedEvents(): array

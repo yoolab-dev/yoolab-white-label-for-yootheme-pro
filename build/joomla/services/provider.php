@@ -43,9 +43,9 @@ return new class () implements ServiceProviderInterface {
                 // Requiring a missing file ends the request; no catch would see it.
                 is_file($autoload) || throw new \RuntimeException('Missing file: autoload.php');
                 require_once $autoload;
-                $plugin = new WhiteLabel($dispatcher, $config, $lock, $refuse);
+                $plugin = new WhiteLabel($config, $lock, $refuse);
             } catch (\Throwable $e) { // a file is missing or cut short, after an interrupted update for example
-                $plugin = self::locked($dispatcher, $config, static fn() => $lock($e), $refuse);
+                $plugin = self::locked($config, static fn() => $lock($e), $refuse);
             }
             $plugin->setApplication(Factory::getApplication());
 
@@ -130,9 +130,9 @@ return new class () implements ServiceProviderInterface {
      * @param \Closure(): void $lock
      * @param \Closure(BeforeSaveEvent): void $refuse
      */
-    private static function locked(DispatcherInterface $dispatcher, array $config, \Closure $lock, \Closure $refuse): CMSPlugin
+    private static function locked(array $config, \Closure $lock, \Closure $refuse): CMSPlugin
     {
-        $plugin = new class ($dispatcher, $config) extends CMSPlugin implements SubscriberInterface {
+        $plugin = new class ($config) extends CMSPlugin implements SubscriberInterface {
             public ?\Closure $lock = null;
             public ?\Closure $refuse = null;
 

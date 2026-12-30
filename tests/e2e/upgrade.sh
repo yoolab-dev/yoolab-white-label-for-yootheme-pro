@@ -40,8 +40,8 @@ installed() { # <site>: version as the CMS sees it, and whether it is on
         sql "$1" "SELECT CONCAT(JSON_UNQUOTE(JSON_EXTRACT(manifest_cache, '\$.version')), IF(enabled = 1, ' active', ' inactive')) FROM #__extensions WHERE element = 'whitelabel' AND folder = 'system'"
     fi
 }
-layouts() { # <site>: a fingerprint of every saved page
-    if [[ "$1" == wordpress ]]; then sql "$1" "SELECT COUNT(*), SUM(CRC32(post_content)) FROM #__posts WHERE post_status != 'auto-draft'"; else sql "$1" "SELECT COUNT(*), SUM(CRC32(\`fulltext\`)), SUM(CRC32(introtext)) FROM #__content"; fi
+layouts() { # <site>: a fingerprint of every saved page (not the trash: the test's client leaves its dashboard draft there)
+    if [[ "$1" == wordpress ]]; then sql "$1" "SELECT COUNT(*), SUM(CRC32(post_content)) FROM #__posts WHERE post_status IN ('publish', 'draft', 'private')"; else sql "$1" "SELECT COUNT(*), SUM(CRC32(\`fulltext\`)), SUM(CRC32(introtext)) FROM #__content"; fi
 }
 # shellcheck disable=SC2329 # called through check
 works() { python3 "$here/works.py" "$1" "${2:-brand}"; } # <site> [off]
