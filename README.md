@@ -69,10 +69,11 @@ from users who can manage extensions, because those users can switch the plugin 
 
 - **WordPress:** give clients `edit_theme_options` without `activate_plugins`, `install_plugins` or
   `manage_options` (for example an Editor with that one extra capability).
-- **Joomla:** the default Manager group cannot open the customizer, and the Administrator group can
-  manage extensions. Create a group that may log in to the administrator and has `core.manage` and
+- **Joomla:** the default Manager group can already open the customizer, because it may edit everywhere. It
+  cannot manage extensions, so it can be a client. The Administrator group can manage extensions. For less
+  access than a Manager has, create a group that may log in to the administrator and has `core.manage` and
   `core.edit` on Templates only. (The e2e suite uses the Administrator group, which also shows that the
-  plugin refuses option changes from it; this recommended group is not covered by the suite.)
+  plugin refuses option changes from it; neither the Manager group nor that smaller group is covered by the suite.)
 - In both cases, lock the critical settings with constants (below), at least `WHITELABEL_HIDE_TECHNICAL`.
 
 **Known limit: scripts.** YOOtheme lets anyone who can open the customizer add JavaScript to the site
