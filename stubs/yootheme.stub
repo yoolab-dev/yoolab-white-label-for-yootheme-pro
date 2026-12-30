@@ -55,3 +55,10 @@ class Metadata
  * @return T
  */
 function app(string $id) {}
+
+namespace YOOtheme\Http;
+
+class Exception extends \Exception
+{
+    public function __construct(int $code, string $message = '') {}
+}

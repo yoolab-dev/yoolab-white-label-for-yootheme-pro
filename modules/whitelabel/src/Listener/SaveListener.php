@@ -8,6 +8,7 @@ use WhiteLabel\Log;
 use WhiteLabel\Platform;
 use WhiteLabel\ProtectedKeyStore;
 use WhiteLabel\SaveGuard;
+use YOOtheme\Http\Exception;
 use YOOtheme\Storage;
 
 /**
@@ -33,8 +34,11 @@ final class SaveListener
             return $values;
         }
 
-        $keys = ProtectedKeyStore::load($this->storage);
-        $result = SaveGuard::apply($values, $this->platform->storedThemeConfig(), $keys);
+        $stored = $this->platform->storedThemeConfig();
+        if (SaveGuard::outdated($values, $stored)) {
+            throw new Exception(409, 'YOOtheme was updated after this page was opened, so nothing was saved. Please reload the page.');
+        }
+        $result = SaveGuard::apply($values, $stored, ProtectedKeyStore::load($this->storage));
 
         if ($result['reset'] !== []) {
             // Key names only, never values: one of them is the API key.

@@ -102,19 +102,14 @@ final class WhiteLabel extends CMSPlugin implements SubscriberInterface
             return;
         }
 
-        $params = json_decode((string) ($table->params ?? ''), true);
-        $config = is_array($params) && is_string($params['config'] ?? null) ? json_decode($params['config'], true) : null;
-        if (!is_array($params) || !is_array($config)) {
-            return;
-        }
-
         // YOOtheme is not booted in com_templates requests: read its storage from the database.
         $keys = JoomlaPlatform::protectedKeys();
         $stored = JoomlaPlatform::styleConfig($event->getIsNew() ? 0 : (int) ($table->id ?? 0));
-        $result = SaveGuard::apply($config, $stored, $keys);
-
-        $params['config'] = json_encode($result['values'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        $table->params = json_encode($params, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $result = SaveGuard::style((string) ($table->params ?? ''), $stored, $keys);
+        if ($result === null) {
+            return;
+        }
+        $table->params = $result['params'];
 
         if ($result['reset'] !== []) {
             Log::write('WARN', 'protected_keys_reset', ['keys' => $result['reset'], 'via' => 'com_templates']);

@@ -39,6 +39,52 @@ final class SaveGuard
     }
 
     /**
+     * YOOtheme rewrites a config that names an older version, or none, as if it came from that version: protected keys
+     * then change after this guard has run (`webp` is dropped, for example).
+     *
+     * @param array<mixed> $values
+     * @param array<mixed> $stored
+     */
+    public static function outdated(array $values, array $stored): bool
+    {
+        $old = $stored['version'] ?? null;
+        $new = $values['version'] ?? null;
+
+        return is_string($old) && (!is_string($new) || version_compare($new, $old, '<'));
+    }
+
+    /**
+     * The params of a Joomla template style, which hold the config as a JSON string in `config`. Without a readable config
+     * YOOtheme starts from its defaults, so the protected keys are put back then too: a client could clear them otherwise.
+     *
+     * @param array<mixed> $stored
+     * @param list<string> $keys
+     * @return array{params: string, reset: list<string>}|null null = nothing to guard
+     */
+    public static function style(string $json, array $stored, array $keys): ?array
+    {
+        $params = json_decode($json, true);
+        $params = is_array($params) ? $params : [];
+        $posted = is_string($params['config'] ?? null) ? json_decode($params['config'], true) : null;
+        $result = self::apply(is_array($posted) ? $posted : [], $stored, $keys);
+        if (self::outdated($result['values'], $stored)) {
+            $result['values']['version'] = $stored['version'];
+        }
+
+        if (!is_array($posted)) {
+            if ($result['values'] === [] && !isset($params['config'])) {
+                return null;
+            }
+            $result['reset'] = array_values(array_filter($keys, static fn(string $key): bool => self::get($stored, explode('.', $key))[0]));
+        }
+
+        $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR;
+        $params['config'] = json_encode($result['values'], $flags);
+
+        return ['params' => json_encode($params, $flags), 'reset' => $result['reset']];
+    }
+
+    /**
      * @param array<mixed> $node
      * @param list<string> $path
      * @return array{bool, mixed}
