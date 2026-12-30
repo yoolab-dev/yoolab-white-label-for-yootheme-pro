@@ -13,11 +13,16 @@ async page => {
   await page.fill('#mod-login-password', 'LOGIN_PASSWORD');
   await Promise.all([page.waitForNavigation(), page.click('#btn-login-submit')]);
 
-  await page.goto(`${base}?option=com_templates&task=style.edit&id=THEME_ID`);
+  // Joomla keeps the opened id in the session; a request the dashboard sent in the background can write the older session
+  // back, and Joomla then returns to the list. Open it a second time.
+  const field = page.locator('[name="jform[params][config]"]');
+  for (let i = 0; i < 2 && !await field.count(); i++) {
+    await page.goto(`${base}?option=com_templates&task=style.edit&id=THEME_ID`, { waitUntil: 'networkidle' });
+  }
   const out = await page.evaluate(async () => {
     const f = document.forms.adminForm;
     const input = f && f.querySelector('[name="jform[params][config]"]');
-    if (!input) return { error: `no config field at ${location.href}` };
+    if (!input) return { error: `no config field at ${location.href}: ${document.querySelector('joomla-alert, #system-message-container')?.textContent.replace(/\s+/g, ' ').trim().slice(0, 200)}` };
     const c = JSON.parse(input.value || '{}');
     c.webp = true;
     c.whitelabel_e2e_field = 'E2E-ATTACK';

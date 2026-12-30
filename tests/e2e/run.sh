@@ -81,6 +81,7 @@ j_user=whitelabel_e2e_client
 cleanup() {
     if [[ "$tw_up" -eq 1 ]]; then "${tw[@]}" down -v --remove-orphans >/dev/null 2>&1 || true; fi
     rm -rf "$work"
+    rm -f "$root/.playwright/$session.zip"
     (cd "$root" && "$cli" -s="$session" close >/dev/null 2>&1 || true)
     if [[ -n "${wp_cid:-}" ]]; then
         wp_fixture cleanup >/dev/null || true
@@ -225,7 +226,9 @@ if [[ "$target" == wordpress ]]; then
 
     echo "== WordPress: child theme (download)"
     shot_id="$(json_field "$media" screenshot)"
-    child_zip="$work/$slug.zip"
+    # Below the current directory: Firefox and WebKit run in a container that sees nothing else.
+    child_zip="$root/.playwright/$session.zip"
+    rm -f "$child_zip"
     run child-theme.e2e.js wordpress-child-theme -e "s#SCREENSHOT_ID#${shot_id}#g" -e "s#DOWNLOAD_PATH#${child_zip}#g" -e "s#SLUG_VALUE#${slug}#g"
     if [[ -f "$child_zip" ]]; then
         style="$(unzip -p "$child_zip" "$slug/style.css")"
