@@ -121,7 +121,7 @@ FAULTS = (  # file, function, what changes
     ("modules/whitelabel/src/PanelFields.php", "keys", {}),
     ("modules/whitelabel/src/CustomizerPruner.php", "prune", {}),
     ("modules/whitelabel/src/Strings.php", "localized", {}),
-    ("modules/whitelabel/src/LogoAssets.php", "script", {"brand": False}),
+    ("modules/whitelabel/src/LogoAssets.php", "script", {"brand": not JOOMLA}),  # WordPress takes the name from ThemeName too
     *((("modules/whitelabel-joomla/src/BrandLanguage.php", "ini", {}),) if JOOMLA else ()),
 )
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # so that a stopped run repairs the site too
