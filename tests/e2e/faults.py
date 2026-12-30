@@ -18,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import site_under_test as site  # noqa: E402
 from site_under_test import (  # noqa: E402
-    BRAND, CLIENT, ENTRY, JOOMLA, TARGET, Session, check, cut_short, fixture, hide, inject, key_in, log_mark, php_log, protected, repair, shell, yt)
+    BRAND, CLIENT, ENTRY, JOOMLA, PLUGIN, TARGET, Session, check, cut_short, fixture, hide, inject, key_in, log_mark, php_log, protected, repair, shell, yt)
 
 
 def look(name, locked=False, refused=False, agency=True, brand=True):
