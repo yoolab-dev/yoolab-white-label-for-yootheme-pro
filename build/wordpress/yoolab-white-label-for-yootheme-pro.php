@@ -4,9 +4,10 @@
  * Plugin URI: https://github.com/yoolab-dev/yoolab-white-label-for-yootheme-pro
  * Description: Shows your agency's brand instead of YOOtheme in the admin and hides technical panels from clients. Not affiliated with YOOtheme GmbH.
  * Version: {{VERSION}}
- * Author: Lucas C.S.
- * Author URI: https://github.com/lucascouts
+ * Author: Yoolab
+ * Author URI: https://yoolab.dev
  * License: MIT
+ * License URI: https://opensource.org/license/mit
  * Text Domain: yoolab-white-label-for-yootheme-pro
  * Requires at least: 6.4
  * Requires PHP: 8.3

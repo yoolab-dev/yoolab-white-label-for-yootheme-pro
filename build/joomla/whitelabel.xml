@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <extension type="plugin" group="system" method="upgrade">
     <name>System - Yoolab White Label for YOOtheme Pro</name>
-    <author>Lucas C.S.</author>
-    <authorEmail>lucascs@protonmail.com</authorEmail>
-    <authorUrl>https://github.com/lucascouts</authorUrl>
+    <author>Yoolab</author>
+    <authorEmail>hello@yoolab.dev</authorEmail>
+    <authorUrl>https://yoolab.dev</authorUrl>
     <version>{{VERSION}}</version>
     <description>Shows your agency's brand instead of YOOtheme in the administrator and hides technical panels from clients. Not affiliated with YOOtheme GmbH.</description>
     <creationDate>{{DATE}}</creationDate>
