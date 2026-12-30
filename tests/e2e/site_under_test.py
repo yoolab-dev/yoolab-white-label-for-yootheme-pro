@@ -115,8 +115,11 @@ def inject(file, function):
 
 
 def key_in(data, html):
-    key = (data.get("config") or {}).get("yootheme_apikey") if isinstance(data.get("config"), dict) else None
-    return key or ("E2E-" in html and "E2E- in the page")
+    """Where the API key shows up, never the key itself: a failed check prints this."""
+    config = data.get("config") if isinstance(data.get("config"), dict) else {}
+    if config.get("yootheme_apikey"):
+        return "in the settings sent to the page"
+    return "in the page" if "E2E-" in html else ""
 
 
 def protected(state):
