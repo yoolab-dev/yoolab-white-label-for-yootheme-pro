@@ -30,14 +30,18 @@ SEEN
   check('runs in WANTED_BROWSER', (/Firefox\//.test(agent) ? 'firefox' : /Chrome\//.test(agent) ? 'chrome' : 'webkit') === 'WANTED_BROWSER', agent);
   const plain = text => text.split(brand).join('YOOtheme'); // the brand stands where YOOtheme's name stood
 
-  // Nothing has changed on the page for 300 ms.
-  const settled = page => page.evaluate(() => new Promise(done => {
-    const finish = () => { observer.disconnect(); done(); };
-    const observer = new MutationObserver(() => { clearTimeout(quiet); quiet = setTimeout(finish, 300); });
-    let quiet = setTimeout(finish, 300);
-    observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true });
-    setTimeout(finish, 4000);
-  }));
+  // Nothing has changed on the page for 300 ms, and nothing is on its way: a panel that slides in has other colours meanwhile.
+  const settled = page => page.evaluate(async () => {
+    await new Promise(done => {
+      const finish = () => { observer.disconnect(); done(); };
+      const observer = new MutationObserver(() => { clearTimeout(quiet); quiet = setTimeout(finish, 300); });
+      let quiet = setTimeout(finish, 300);
+      observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true });
+      setTimeout(finish, 4000);
+    });
+    const moving = document.getAnimations().filter(a => a.effect?.getComputedTiming().endTime !== Infinity);
+    await Promise.race([Promise.all(moving.map(a => a.finished.catch(() => {}))), new Promise(done => setTimeout(done, 3000))]);
+  });
 
   async function open(user) {
     const context = await main.context().browser().newContext({ viewport: sizes.desktop });
