@@ -174,13 +174,14 @@ SEEN
     for (let n = 0; n < 200 && !await there(); n++) { await page.keyboard.press(key); await page.waitForTimeout(30); }
     return there();
   };
+  const openSettings = () => main.e2eForm(page, settings, joomla ? '#jform_params_brand' : '#whitelabel-brand');
   const enter = async what => { // Enter on something that sends the form
     const [sent] = await Promise.all([page.waitForNavigation().then(() => true, () => false), page.keyboard.press('Enter')]);
     check(`settings: Enter on ${what} sends the form`, sent, await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 200)));
   };
   for (const [size, viewport] of Object.entries(sizes)) {
     await page.setViewportSize(viewport);
-    await page.goto(settings);
+    await openSettings();
     await settled(page);
     const found = await audit(page), stops = (await walk(page)).filter(s => s.ours);
     const mine = found.filter(v => v.ours);
@@ -199,7 +200,7 @@ SEEN
     check(`settings, ${size}: every label belongs to a control that can be used`, loose.length === 0, loose);
   }
   await page.setViewportSize(sizes.desktop);
-  await page.goto(settings);
+  await openSettings();
   await settled(page);
 
   if (!joomla) {

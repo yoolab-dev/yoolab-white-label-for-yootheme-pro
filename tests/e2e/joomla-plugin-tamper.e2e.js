@@ -9,7 +9,7 @@ async page => {
   await page.route(u => u.href.includes('guidedtours'), r => r.abort());
   await page.e2eSignIn(page, base, 'LOGIN_USER', 'LOGIN_PASSWORD');
 
-  await page.goto(`${base}?option=com_plugins&task=plugin.edit&extension_id=EXTENSION_ID`);
+  await page.e2eForm(page, `${base}?option=com_plugins&task=plugin.edit&extension_id=EXTENSION_ID`, '#jform_params_brand');
   const out = await page.evaluate(async () => {
     const f = document.forms.adminForm;
     const off = f && f.querySelector('[name="jform[params][hide_technical]"][value="0"]');

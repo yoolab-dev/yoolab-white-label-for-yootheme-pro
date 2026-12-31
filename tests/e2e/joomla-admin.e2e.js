@@ -16,7 +16,7 @@ async page => {
 
   check('admin menu reads YOOtheme before any setting', (await menuLabel()).join() === 'YOOtheme', (await menuLabel()).join());
 
-  await page.goto(`${base}?option=com_plugins&task=plugin.edit&extension_id=EXTENSION_ID`);
+  await page.e2eForm(page, `${base}?option=com_plugins&task=plugin.edit&extension_id=EXTENSION_ID`, '#jform_params_brand');
   await page.fill('#jform_params_brand', brand);
   await page.fill('#jform_params_help_url', 'http://insecure.example/');
   await Promise.all([page.waitForNavigation(), page.locator('button.button-apply').click()]);

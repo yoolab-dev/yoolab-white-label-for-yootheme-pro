@@ -10,12 +10,7 @@ async page => {
   await page.route(u => u.href.includes('guidedtours'), r => r.abort());
   await page.e2eSignIn(page, base, 'LOGIN_USER', 'LOGIN_PASSWORD');
 
-  // Joomla keeps the opened id in the session; a request the dashboard sent in the background can write the older session
-  // back, and Joomla then returns to the list. Open it a second time.
-  const field = page.locator('[name="jform[params][config]"]');
-  for (let i = 0; i < 2 && !await field.count(); i++) {
-    await page.goto(`${base}?option=com_templates&task=style.edit&id=THEME_ID`, { waitUntil: 'networkidle' });
-  }
+  await page.e2eForm(page, `${base}?option=com_templates&task=style.edit&id=THEME_ID`, '[name="jform[params][config]"]');
   const out = await page.evaluate(async () => {
     const f = document.forms.adminForm;
     const input = f && f.querySelector('[name="jform[params][config]"]');

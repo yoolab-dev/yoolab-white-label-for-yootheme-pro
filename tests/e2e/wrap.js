@@ -1,8 +1,12 @@
-// run.sh puts every *.e2e.js in the place of TEST below, so that each of them gets two things on its page object:
+// run.sh puts every *.e2e.js in the place of TEST below, so that each of them gets three things on its page object:
 //
 // page.e2eSignIn(page, address, user, password): signs in on the login page of WordPress or of Joomla's administrator. WordPress
 // puts the focus into the user field a moment after its login page was read; a fill under way then types into that field and
 // the form goes without a password. So: fill until both fields hold their text.
+//
+// page.e2eForm(page, address, field): opens one of Joomla's forms. Joomla keeps the opened id in the session; a request the
+// dashboard sent in the background can write the older session back, and Joomla then returns to the list. So: open it until
+// the field is there, three times at most.
 //
 // page.e2eWatch(context): Chrome gives up every request that still waits for a connection (net::ERR_NETWORK_CHANGED) when a
 // network address appears or disappears on this machine, and one does whenever any Docker container starts or stops. A page
@@ -25,6 +29,12 @@ async page => {
     }
     await Promise.all([page.waitForNavigation(), page.click(button)]);
     await page.waitForFunction(button => !document.querySelector(button) && document.readyState !== 'loading', button);
+  };
+  page.e2eForm = async (page, address, field) => {
+    for (let tries = 0; tries < 3; tries++) {
+      await page.goto(address, { waitUntil: 'networkidle' });
+      if (await page.locator(field).count() > 0) break;
+    }
   };
   const test =
 TEST
