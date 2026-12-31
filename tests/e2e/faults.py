@@ -44,6 +44,8 @@ def look(name, locked=False, refused=False, agency=True, brand=True):
     check(f"{name}: a client opens the customizer", status == 200 and data, (status, html[-200:]))
     check(f"{name}: the API key is not in a client's page", not key_in(data, html), key_in(data, html))
     check(f"{name}: brand shown {brand}", (data.get("name") == BRAND) == brand, data.get("name"))
+    if not locked and not re.search("from|isClient|prune", name):  # there nobody can tell who looks, or what to take out: the panels show, without the key
+        check(f"{name}: a client sees no technical panel", "layout" in str(data.get("sections")) and not {"advanced", "api-key"} & set(data["panels"]), list(data.get("panels") or {}))
     config = data.get("config") or {}
     attack = {**config, "webp": True, "yootheme_apikey": "E2E-ATTACK", "cmonitor_api": f"client {name}"}
     status, body = client.save_config(attack)

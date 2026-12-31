@@ -75,7 +75,9 @@ final class CustomizerListener
 
         if ($settings->hideTechnical) {
             // Before pruning: the save request needs the keys of the panels about to be removed.
-            ProtectedKeyStore::save($this->storage, PanelFields::keys($customizer));
+            // On its own, so a fault here (another plugin's field, a database that refuses the write) does not uncover the panels:
+            // the save request then goes by the keys stored before, and by the fixed list.
+            Guard::run('protected keys', fn() => ProtectedKeyStore::save($this->storage, PanelFields::keys($customizer)));
         }
 
         if (($settings->hideTechnical || $settings->hideHelp) && $this->platform->isClient()) {

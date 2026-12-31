@@ -55,6 +55,24 @@ it('covers a third-party field added to a hidden panel, and follows new sub-pane
         ->not->toContain('favicon', '_more', 'grid', 'clear_cache', '_config', 'yootheme_apikey_warning');
 });
 
+it('reads past what holds no value and what it cannot read', function () {
+    $fields = [
+        'text' => 'not a field', 'early' => [], 'group' => ['fields' => ['in_group' => []]], 'again' => ['name' => ['x']], 7 => ['type' => 'text'],
+        'd' => ['type' => 'description'], 'c' => ['type' => 'cache'], 'f' => ['type' => 'config'], 'b' => ['type' => 'button-panel', 'panel' => 'open'], 'b2' => ['type' => 'button-panel'],
+        'linked' => ['type' => 'text', 'panel' => 'visible'], 'last' => [],
+    ];
+    $c = ['panels' => ['api-key' => ['fields' => $fields], 'open' => ['fields' => ['deep' => ['type' => 'text']]], 'visible' => ['fields' => ['shown' => []]]]];
+
+    expect(PanelFields::hiddenPanels($c))->toBe([...ProtectedKeys::PANELS, 'open'])
+        ->and(PanelFields::keys($c))->toBe(['deep', 'early', 'in_group', 'last', 'linked']);
+});
+
+it('follows a sub-panel whose button has no name, in a group beside another one', function () {
+    $c = ['panels' => ['about' => ['fields' => [['type' => 'description'], ['fields' => [['type' => 'button-panel', 'panel' => 'x']]]]]]];
+
+    expect(PanelFields::hiddenPanels($c))->toBe([...ProtectedKeys::PANELS, 'x'])->and(PanelFields::keys($c))->toBe([]);
+});
+
 it('accepts only plain or dotted config key names', function (string $name, bool $ok) {
     expect(PanelFields::isKey($name))->toBe($ok);
 })->with([
@@ -68,6 +86,10 @@ it('merges stored derived keys over the fixed floor and ignores junk', function 
         ->and(ProtectedKeyStore::merge('not a list'))->toBe($floor)
         ->and(ProtectedKeyStore::merge(['edge_images', 'webp']))->toContain('edge_images', 'yootheme_apikey')
         ->and(ProtectedKeyStore::merge(['ok_key', '../evil', 5, null, '_x']))->toContain('ok_key')->not->toContain('../evil', '_x');
+});
+
+it('keeps the keys as one sorted list without doubles', function () {
+    expect(ProtectedKeyStore::merge(['webp', 'zz', 'a', 'zz']))->toBe(['a', ...collect_sorted(ProtectedKeys::CONFIG_KEYS), 'zz']);
 });
 
 it('drops a literal top-level dotted key that shadows a protected path', function () {

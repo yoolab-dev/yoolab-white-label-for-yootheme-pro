@@ -14,6 +14,7 @@ use WhiteLabel\Tests\Support\MemoryStorage;
 use YOOtheme\Config;
 use YOOtheme\Http\Exception;
 use YOOtheme\Metadata;
+use YOOtheme\Storage;
 use YOOtheme\Translator;
 
 require_once dirname(__DIR__) . '/Support/YoothemeFakes.php';
@@ -186,6 +187,27 @@ describe('the customizer', function () {
 
         expect($this->config->values['customizer']['panels'])->toBe(['css' => ['title' => 'CSS']])
             ->and(array_column($this->log->events(), 'where'))->toBe(['brand']);
+    });
+
+    it('keeps the panels hidden when another plugin adds a field without a name', function () {
+        $this->config->values['customizer']['panels']['advanced']['fields'][] = ['type' => 'text', 'label' => 'x'];
+        ($this->handle)(new FakePlatform());
+
+        expect($this->config->values['customizer']['panels'])->toBe(['css' => ['title' => 'CSS']])
+            ->and($this->storage->values)->toBe([ProtectedKeyStore::STORAGE_KEY => ['edge_images', 'webp']])->and($this->log->events())->toBe([]);
+    });
+
+    it('keeps the panels hidden when the keys cannot be stored', function () {
+        $this->storage = new class extends Storage {
+            public function set(string $key, mixed $value): static
+            {
+                throw new RuntimeException('database is read-only');
+            }
+        };
+        ($this->handle)(new FakePlatform());
+
+        expect($this->config->values['customizer']['panels'])->toBe(['css' => ['title' => 'CSS']])
+            ->and(array_column($this->log->events(), 'where'))->toBe(['protected keys']);
     });
 
     it('goes on without the texts when their folder cannot be written', function () {
