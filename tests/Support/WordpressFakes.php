@@ -13,6 +13,17 @@ namespace WhiteLabel\Tests\Support {
 namespace WhiteLabel\Wordpress {
     use WhiteLabel\Tests\Support\RequestEnd;
 
+    /** The locks of wp-config.php are constants, and a constant stays for the whole run: a test sets them up here instead. */
+    function defined(string $name): bool
+    {
+        return isset($GLOBALS['wp_site']['constants'][$name]);
+    }
+
+    function constant(string $name): mixed
+    {
+        return $GLOBALS['wp_site']['constants'][$name];
+    }
+
     function get_option(string $name, mixed $default = false): mixed
     {
         return $GLOBALS['wp_site']['options'][$name] ?? $default;

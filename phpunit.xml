@@ -21,6 +21,9 @@
     <source>
         <include>
             <directory>modules/whitelabel/src</directory>
+            <file>modules/whitelabel-joomla/src/JoomlaPlatform.php</file>
+            <file>modules/whitelabel-wordpress/src/WordpressPlatform.php</file>
+            <file>modules/whitelabel-wordpress/src/Updates.php</file>
         </include>
     </source>
 </phpunit>

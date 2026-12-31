@@ -27,3 +27,13 @@ it('returns the fallback and logs one line', function (Closure $fault, string $c
     'a type error' => [fn() => (fn(int $n): int => $n)('x'), TypeError::class],
     'a message that is not UTF-8, longer than the limit' => [fn() => throw new LogicException(str_repeat("\xff\n", 400)), LogicException::class],
 ]);
+
+it('writes the line another program can read: the plugin first, no more than 300 bytes of the message', function () {
+    Guard::run('page', fn() => throw new RuntimeException('/a/ü ' . str_repeat('x', 400)));
+    $line = (string) file_get_contents($this->log);
+    $line = substr($line, (int) strpos($line, '] ') + 2);
+
+    expect($line)->toStartWith('whitelabel {"event":"failed","level":"error","where":"page","error":"RuntimeException","message":"/a/\u00fc xxx')
+        ->and(strlen(json_decode(substr($line, 11), true)['message']))->toBe(300)
+        ->and(json_decode(substr($line, 11), true)['at'])->toBe('GuardTest.php:' . (__LINE__ - 6));
+});

@@ -371,6 +371,19 @@ namespace Joomla\CMS {
     }
 }
 
+namespace WhiteLabel\Joomla {
+    /** The server's locks are constants, and a constant stays for the whole run: a test sets them up here instead. */
+    function defined(string $name): bool
+    {
+        return isset($GLOBALS['joomla_constants'][$name]);
+    }
+
+    function constant(string $name): mixed
+    {
+        return $GLOBALS['joomla_constants'][$name];
+    }
+}
+
 namespace WhiteLabel\Tests\Support {
     use Joomla\CMS\Application\CMSApplication;
     use Joomla\CMS\Factory;

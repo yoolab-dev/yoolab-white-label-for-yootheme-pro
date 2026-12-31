@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use WhiteLabel\Settings;
 use WhiteLabel\Tests\Support\ErrorLog;
 use WhiteLabel\Tests\Support\RequestEnd;
 use WhiteLabel\Wordpress\SettingsPage;
@@ -12,7 +13,7 @@ require_once dirname(__DIR__) . '/Support/WordpressFakes.php';
 /** WordPress: who is a client, who may change the settings, and what the form may leave behind. */
 beforeEach(function () {
     $this->log = new ErrorLog();
-    $GLOBALS['wp_site'] = ['can' => ['edit_theme_options', 'manage_options'], 'nonce' => 'whitelabel_save', 'images' => [7 => 'https://site.example/logo.png']];
+    $GLOBALS['wp_site'] = ['can' => ['edit_theme_options', 'manage_options'], 'nonce' => 'whitelabel_save', 'images' => [7 => 'https://site.example/logo.png', 9 => false]];
     $this->platform = new WordpressPlatform();
     $this->page = new SettingsPage($this->platform);
     $this->save = function (array $post): string {
@@ -58,15 +59,29 @@ describe('the platform', function () {
         expect([$this->platform->settings()->hideTechnical, $this->platform->settings()->agencyCapability])->toBe([true, 'manage_options']);
     });
 
+    it('lets wp-config.php lock every field', function () {
+        $constants = [
+            'WHITELABEL_NAME' => 'Acme', 'WHITELABEL_HELP_URL' => 'https://a.example/', 'WHITELABEL_HIDE_TECHNICAL' => true, 'WHITELABEL_HIDE_HELP' => false,
+            'WHITELABEL_AGENCY_CAP' => 'manage_network', 'WHITELABEL_LOGO' => 7, 'WHITELABEL_ICON' => 8, 'WHITELABEL_THEME_AUTHOR' => 'Acme GmbH',
+            'WHITELABEL_THEME_URI' => 'https://b.example/', 'WHITELABEL_THEME_SCREENSHOT' => 9,
+        ];
+        $GLOBALS['wp_site'] = ['can' => ['edit_theme_options', 'manage_options'], 'constants' => $constants + ['WHITELABEL_OTHER' => 1], 'options' => ['whitelabel' => ['hide_technical' => false]]];
+
+        expect(WordpressPlatform::locks())->toBe(array_combine(Settings::fields(), array_values($constants)))
+            ->and($this->platform->settings()->locked)->toBe(Settings::fields())
+            ->and($this->platform->settings()->hideTechnical)->toBeTrue()
+            ->and($this->platform->isClient())->toBeTrue();
+    });
+
     it('reads the stored theme settings', function (mixed $stored, array $expected) {
         $GLOBALS['wp_site']['mods'] = ['config' => $stored];
 
         expect($this->platform->storedThemeConfig())->toBe($expected);
-    })->with([['{"webp":true}', ['webp' => true]], ['', []], ['{', []], [['webp' => true], []], [null, []]]);
+    })->with([['{"webp":true}', ['webp' => true]], ['{"a":{"b":1}}', ['a' => ['b' => 1]]], ['', []], ['{', []], [['webp' => true], []], [null, []]]);
 
     it('gives the address of an image of the media library, and of nothing else', function (string $ref, string $url) {
         expect($this->platform->imageUrl($ref))->toBe($url);
-    })->with([['7', 'https://site.example/logo.png'], ['8', ''], ['', ''], ['0', ''], ['7x', ''], ['x7', ''], ['images/logo.png', '']]);
+    })->with([['7', 'https://site.example/logo.png'], ['8', ''], ['9', ''], ['', ''], ['0', ''], ['7x', ''], ['x7', ''], ['images/logo.png', '']]);
 
     it('keeps its files in the uploads folder', function () {
         expect($this->platform->cacheDir())->toBe('/site/uploads/whitelabel');

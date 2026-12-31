@@ -16,7 +16,7 @@ require_once dirname(__DIR__) . '/Support/YoothemeFakes.php';
 
 afterEach(function () {
     Uri::$root = '/joomla';
-    unset($GLOBALS['yootheme_test']);
+    unset($GLOBALS['yootheme_test'], $GLOBALS['joomla_constants']);
 });
 
 describe('who is who', function () {
@@ -45,6 +45,22 @@ describe('the settings', function () {
 
         expect([$settings->brand, $settings->hideHelp, $settings->hideTechnical, $settings->agencyCapability, $settings->locked])->toBe(['Acme', false, true, 'core.admin', []])
             ->and($platform->settings())->toBe($settings);
+    });
+
+    it('can be locked by the server', function () {
+        $constants = [
+            'WHITELABEL_NAME' => 'Acme', 'WHITELABEL_HELP_URL' => 'https://a.example/', 'WHITELABEL_HIDE_TECHNICAL' => true, 'WHITELABEL_HIDE_HELP' => false,
+            'WHITELABEL_AGENCY_CAP' => 'agency.manage', 'WHITELABEL_LOGO' => 'images/logo.png', 'WHITELABEL_ICON' => 'images/icon.svg',
+        ];
+        $GLOBALS['joomla_constants'] = $constants + ['WHITELABEL_THEME_AUTHOR' => 'the child theme is for WordPress'];
+        JoomlaSite::open(JoomlaSite::AGENCY, ['hide_technical' => '0', 'brand' => 'Client']);
+        $fields = ['brand', 'help_url', 'hide_technical', 'hide_help', 'agency_capability', 'logo', 'icon'];
+        $platform = new JoomlaPlatform();
+
+        expect(JoomlaPlatform::locks())->toBe(array_combine($fields, array_values($constants)))
+            ->and($platform->settings()->locked)->toBe($fields)
+            ->and([$platform->settings()->brand, $platform->settings()->hideTechnical])->toBe(['Acme', true])
+            ->and([$platform->isClient(), $platform->isAgency()])->toBe([true, false]);
     });
 
     it('protect the panels when the options are missing or cannot be read', function (?string $params) {
