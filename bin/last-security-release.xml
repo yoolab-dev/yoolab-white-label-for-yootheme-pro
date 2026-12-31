@@ -11,7 +11,7 @@
             <downloadurl type="full" format="zip">https://github.com/yoolab-dev/yoolab-white-label-for-yootheme-pro/releases/download/v0.5.1/yoolab-white-label-for-yootheme-pro-joomla-0.5.1.zip</downloadurl>
         </downloads>
         <sha512>aec1aa81c73a88c9baa9d8658094140fbec71018e9a8c8bda11947ca19b4c7d24ce55acd1f882fb50011377965561938025dbb3e39e508f5aca800c24ebf20d0</sha512>
-        <targetplatform name="joomla" version="(5\.4|6\.\d)"/>
+        <targetplatform name="joomla" version="(5\.4|6\.[2-9])\."/>
         <php_minimum>8.3</php_minimum>
         <security>2</security>
     </update>

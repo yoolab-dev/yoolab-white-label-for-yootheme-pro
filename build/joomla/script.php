@@ -55,6 +55,12 @@ return new class () implements ServiceProviderInterface {
                 return true;
             }
 
+            /**
+             * The latest patch of every line that Joomla still maintains, on the day of the release: each site is held to
+             * the minimum of its own line. The update file names the same lines (bin/build.sh, <targetplatform>).
+             */
+            public const JOOMLA = [5 => '5.4.12', 6 => '6.2.2'];
+
             public function preflight(string $type, InstallerAdapter $adapter): bool
             {
                 if ($type === 'uninstall') {
@@ -67,11 +73,9 @@ return new class () implements ServiceProviderInterface {
                 if (PHP_VERSION_ID < 80400) {
                     $problems[] = 'PHP 8.4 or newer (this site runs ' . PHP_VERSION . ')';
                 }
-                // The oldest supported branch and the current one, at the releases that fixed the critical
-                // 2026 core advisories (CVE-2026-123214, CVE-2026-133347).
-                $minimum = version_compare(JVERSION, '6.0', '>=') ? '6.2.2' : '5.4.12';
-                if (version_compare(JVERSION, $minimum, '<')) {
-                    $problems[] = 'Joomla ' . $minimum . ' or newer (this site runs ' . JVERSION . ')';
+                $joomla = $this->lacks(JVERSION);
+                if ($joomla !== null) {
+                    $problems[] = $joomla;
                 }
                 if ($problems === []) {
                     return true;
@@ -83,6 +87,20 @@ return new class () implements ServiceProviderInterface {
                 );
 
                 return false;
+            }
+
+            /**
+             * What a site on this Joomla lacks, or null. A line older than the listed ones needs the oldest of them. A newer
+             * line (7) is let in: this is a minimum, the update file is what limits the lines, and a refusal here would lock
+             * the plugin out on the day that line comes out.
+             */
+            public function lacks(string $joomla): ?string
+            {
+                $line = (int) $joomla;
+                $oldest = min(array_keys(self::JOOMLA));
+                $minimum = self::JOOMLA[$line] ?? ($line < $oldest ? self::JOOMLA[$oldest] : null);
+
+                return $minimum !== null && version_compare($joomla, $minimum, '<') ? 'Joomla ' . $minimum . ' or newer (this site runs ' . $joomla . ')' : null;
             }
 
             public function postflight(string $type, InstallerAdapter $adapter): bool
