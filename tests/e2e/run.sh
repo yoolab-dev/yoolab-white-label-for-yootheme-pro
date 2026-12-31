@@ -33,7 +33,7 @@ if [[ "$target" == all ]]; then
     done
     exit "$status"
 fi
-cli="${PLAYWRIGHT_CLI:-$HOME/.claude/node_modules/.bin/playwright-cli}"
+cli="${PLAYWRIGHT_CLI:-playwright-cli}"
 session="whitelabel-e2e-$target"
 compose=("$root/tests/e2e/lab/compose.sh")
 wp_base=http://localhost:8910

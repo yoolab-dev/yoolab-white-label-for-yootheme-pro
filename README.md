@@ -3,6 +3,8 @@
 Shows your agency's brand instead of "YOOtheme" in the WordPress and Joomla admin and in the YOOtheme
 customizer, and hides technical panels from clients. Open source (MIT).
 
+**Website:** [yoolab.dev/plugins/white-label](https://yoolab.dev/plugins/white-label/) · **Guide:** [yoolab.dev/docs/white-label](https://yoolab.dev/docs/white-label/)
+
 YOOtheme and YOOtheme Pro are trademarks of YOOtheme GmbH. This project is not affiliated with them;
 it only uses YOOtheme Pro's public extension points and ships no YOOtheme code.
 
