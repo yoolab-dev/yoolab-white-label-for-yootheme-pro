@@ -107,15 +107,15 @@ final class SettingsPage
         check_admin_referer(self::ACTION);
 
         $input = [
-            Settings::BRAND => isset($_POST['brand']) ? sanitize_text_field(wp_unslash($_POST['brand'])) : '',
-            Settings::HELP_URL => isset($_POST['help_url']) ? trim(wp_unslash($_POST['help_url'])) : '',
+            Settings::BRAND => isset($_POST['brand']) ? sanitize_text_field(Typed::string(wp_unslash($_POST['brand']))) : '',
+            Settings::HELP_URL => isset($_POST['help_url']) ? trim(Typed::string(wp_unslash($_POST['help_url']))) : '',
             Settings::HIDE_TECHNICAL => isset($_POST['hide_technical']),
             Settings::HIDE_HELP => isset($_POST['hide_help']),
-            Settings::LOGO => isset($_POST['logo']) ? sanitize_text_field(wp_unslash($_POST['logo'])) : '',
-            Settings::ICON => isset($_POST['icon']) ? sanitize_text_field(wp_unslash($_POST['icon'])) : '',
-            Settings::THEME_AUTHOR => isset($_POST['theme_author']) ? sanitize_text_field(wp_unslash($_POST['theme_author'])) : '',
-            Settings::THEME_URI => isset($_POST['theme_uri']) ? trim(wp_unslash($_POST['theme_uri'])) : '',
-            Settings::THEME_SCREENSHOT => isset($_POST['theme_screenshot']) ? sanitize_text_field(wp_unslash($_POST['theme_screenshot'])) : '',
+            Settings::LOGO => isset($_POST['logo']) ? sanitize_text_field(Typed::string(wp_unslash($_POST['logo']))) : '',
+            Settings::ICON => isset($_POST['icon']) ? sanitize_text_field(Typed::string(wp_unslash($_POST['icon']))) : '',
+            Settings::THEME_AUTHOR => isset($_POST['theme_author']) ? sanitize_text_field(Typed::string(wp_unslash($_POST['theme_author']))) : '',
+            Settings::THEME_URI => isset($_POST['theme_uri']) ? trim(Typed::string(wp_unslash($_POST['theme_uri']))) : '',
+            Settings::THEME_SCREENSHOT => isset($_POST['theme_screenshot']) ? sanitize_text_field(Typed::string(wp_unslash($_POST['theme_screenshot']))) : '',
         ];
         // The agency capability is a server-only setting (constant): a form field could lock the agency out.
         $input = array_diff_key($input, array_flip($settings->locked));

@@ -7,6 +7,7 @@ namespace WhiteLabel\Joomla;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\Uri\Uri;
+use Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseInterface;
 use WhiteLabel\Platform;
 use WhiteLabel\ProtectedKeyStore;
@@ -70,16 +71,8 @@ final class JoomlaPlatform implements Platform
      */
     public static function protectedKeys(): array
     {
-        $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $element = 'yootheme';
-        $folder = 'system';
-        $query = $db->createQuery()
-            ->select($db->quoteName('custom_data'))
-            ->from($db->quoteName('#__extensions'))
-            ->where($db->quoteName('element') . ' = :element')
-            ->where($db->quoteName('folder') . ' = :folder')
-            ->bind(':element', $element)
-            ->bind(':folder', $folder);
+        $db = self::database();
+        $query = $db->createQuery()->select('custom_data')->from('#__extensions')->where("element = 'yootheme'")->where("folder = 'system'");
         $storage = json_decode(Typed::string($db->setQuery($query)->loadResult()), true);
 
         return ProtectedKeyStore::merge(is_array($storage) ? ($storage[ProtectedKeyStore::STORAGE_KEY] ?? null) : null);
@@ -93,23 +86,25 @@ final class JoomlaPlatform implements Platform
      */
     public static function styleConfig(int $id): array
     {
-        $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $query = $db->createQuery()
-            ->select($db->quoteName('params'))
-            ->from($db->quoteName('#__template_styles'));
+        $db = self::database();
+        $query = $db->createQuery()->select('params')->from('#__template_styles');
         if ($id > 0) {
-            $query->where($db->quoteName('id') . ' = :id')->bind(':id', $id);
+            $query->where('id = :id')->bind(':id', $id);
         } else {
-            $template = 'yootheme';
-            $query->where($db->quoteName('client_id') . ' = 0')
-                ->where($db->quoteName('template') . ' = :template')
-                ->bind(':template', $template)
-                ->order($db->quoteName('home') . ' DESC, ' . $db->quoteName('id'));
+            $query->where('client_id = 0')->where("template = 'yootheme'")->order('home DESC, id');
         }
         $params = json_decode(Typed::string($db->setQuery($query, 0, 1)->loadResult()), true);
         $config = is_array($params) ? json_decode(Typed::string($params['config'] ?? ''), true) : null;
 
         return is_array($config) ? $config : [];
+    }
+
+    /** Joomla's container promises nothing about what it returns. createQuery() is on every driver, on both Joomla lines; the interface has it from Joomla 6 on. */
+    private static function database(): DatabaseDriver
+    {
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+
+        return $db instanceof DatabaseDriver ? $db : throw new \UnexpectedValueException('Joomla has no database');
     }
 
     public function imageUrl(string $ref): string

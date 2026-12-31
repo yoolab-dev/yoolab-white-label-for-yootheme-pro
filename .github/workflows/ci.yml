@@ -33,6 +33,12 @@ jobs:
       - name: Install (from the lockfile)
         run: composer install --no-interaction --no-progress --prefer-dist
 
+      # Joomla's code for PHPStan. Without this cache "composer check" downloads it (bin/joomla-source.sh, pinned by checksum).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: vendor/joomla-cms
+          key: joomla-source-${{ hashFiles('bin/joomla-source.sh') }}
+
       - name: Lint, static analysis, unit tests
         run: composer check
 

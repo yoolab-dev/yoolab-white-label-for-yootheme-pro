@@ -12,6 +12,7 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\Installer\InstallerAdapter;
 use Joomla\CMS\Installer\InstallerScriptInterface;
 use Joomla\DI\Container;
+use Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseInterface;
 use Joomla\DI\ServiceProviderInterface;
 use Joomla\Filesystem\Folder;
@@ -38,27 +39,16 @@ return new class () implements ServiceProviderInterface {
                 }
 
                 $db = Factory::getContainer()->get(DatabaseInterface::class);
-                $element = 'yootheme';
-                $folder = 'system';
-                $query = $db->createQuery()
-                    ->select($db->quoteName('custom_data'))
-                    ->from($db->quoteName('#__extensions'))
-                    ->where($db->quoteName('element') . ' = :element')
-                    ->where($db->quoteName('folder') . ' = :folder')
-                    ->bind(':element', $element)
-                    ->bind(':folder', $folder);
+                if (!$db instanceof DatabaseDriver) { // Joomla's container promises nothing about what it returns
+                    return true;
+                }
+                $query = $db->createQuery()->select('custom_data')->from('#__extensions')->where("element = 'yootheme'")->where("folder = 'system'");
                 $storage = json_decode(is_string($data = $db->setQuery($query)->loadResult()) ? $data : '', true);
                 if (is_array($storage) && array_key_exists('whitelabel_protected_keys', $storage)) {
                     unset($storage['whitelabel_protected_keys']);
                     $data = (string) json_encode($storage, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-                    $update = $db->createQuery()
-                        ->update($db->quoteName('#__extensions'))
-                        ->set($db->quoteName('custom_data') . ' = :data')
-                        ->where($db->quoteName('element') . ' = :element')
-                        ->where($db->quoteName('folder') . ' = :folder')
-                        ->bind(':data', $data)
-                        ->bind(':element', $element)
-                        ->bind(':folder', $folder);
+                    $update = $db->createQuery()->update('#__extensions')->set('custom_data = :data')->where("element = 'yootheme'")->where("folder = 'system'")
+                        ->bind(':data', $data);
                     $db->setQuery($update)->execute();
                 }
 
