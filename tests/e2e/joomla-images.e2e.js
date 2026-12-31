@@ -17,10 +17,7 @@ async page => {
   page.on('dialog', d => d.accept().catch(() => {}));
   await page.route(u => u.href.includes('guidedtours'), r => r.abort());
   await page.context().clearCookies();
-  await page.goto(base);
-  await page.fill('#mod-login-username', 'admin');
-  await page.fill('#mod-login-password', 'yootheme-local-123');
-  await Promise.all([page.waitForNavigation(), page.click('#btn-login-submit')]);
+  await page.e2eSignIn(page, base, 'admin', 'yootheme-local-123');
 
   // The value the media field's picker writes: a path under images/ plus Joomla's adapter suffix.
   const value = name => `images/whitelabel-e2e/${name}.png#joomlaImage://local-images/whitelabel-e2e/${name}.png?width=32&height=32`;

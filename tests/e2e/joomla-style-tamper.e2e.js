@@ -8,10 +8,7 @@ async page => {
 
   await page.context().clearCookies();
   await page.route(u => u.href.includes('guidedtours'), r => r.abort());
-  await page.goto(base);
-  await page.fill('#mod-login-username', 'LOGIN_USER');
-  await page.fill('#mod-login-password', 'LOGIN_PASSWORD');
-  await Promise.all([page.waitForNavigation(), page.click('#btn-login-submit')]);
+  await page.e2eSignIn(page, base, 'LOGIN_USER', 'LOGIN_PASSWORD');
 
   // Joomla keeps the opened id in the session; a request the dashboard sent in the background can write the older session
   // back, and Joomla then returns to the list. Open it a second time.

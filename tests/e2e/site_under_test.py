@@ -14,7 +14,7 @@ import yt  # noqa: E402
 
 HERE = Path(__file__).parent
 TARGET = sys.argv[1]
-JOOMLA = TARGET != "wordpress"
+JOOMLA = not TARGET.startswith("wordpress")  # a name that starts with it is a WordPress site, any other a Joomla site
 VERSION = os.environ.get("VERSION", "0.0.0-dev")
 SLUG = "yoolab-white-label-for-yootheme-pro"
 PLUGIN = "plugins/system/whitelabel" if JOOMLA else f"wp-content/plugins/{SLUG}"
@@ -59,7 +59,7 @@ def shell(script, *args):
 
 
 def wp(*args):
-    return inside("wp", *args, service="wp-cli")
+    return inside("wp", *args, service=TARGET.replace("wordpress", "wp-cli"))
 
 
 def fixture(mode):
@@ -74,7 +74,7 @@ def copy_fixtures():
     if JOOMLA:
         run("cp", str(HERE / "joomla-fixtures.php"), f"{TARGET}:/tmp/whitelabel-fixtures.php")
     else:
-        run("cp", str(HERE / "fixtures.php"), "wordpress:/var/www/html/whitelabel-fixtures.php")
+        run("cp", str(HERE / "fixtures.php"), f"{TARGET}:/var/www/html/whitelabel-fixtures.php")
 
 
 def install():
@@ -85,7 +85,7 @@ def install():
         shell("chown www-data: tmp/whitelabel.zip")
         inside("php", "cli/joomla.php", "extension:install", "--path=tmp/whitelabel.zip", "-n", user="www-data")
     else:
-        run("cp", str(package), "wordpress:/var/www/html/whitelabel.zip")
+        run("cp", str(package), f"{TARGET}:/var/www/html/whitelabel.zip")
         wp("plugin", "install", "/var/www/html/whitelabel.zip", "--force", "--activate")
 
 
@@ -172,4 +172,5 @@ def prepare_client():
     return password
 
 
-Session = {"wordpress": yt.Session, "joomla": yt.JoomlaSession, "joomla54": yt.Joomla54Session}[TARGET]
+Session = yt.JoomlaSession if JOOMLA else yt.Session
+Session.BASE = f"http://localhost:{yt.PORTS[TARGET]}"

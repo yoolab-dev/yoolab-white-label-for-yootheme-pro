@@ -8,10 +8,7 @@ async page => {
   page.on('dialog', d => d.accept().catch(() => {}));
   await page.route(u => u.href.includes('guidedtours'), r => r.abort());
   await page.context().clearCookies();
-  await page.goto(base);
-  await page.fill('#mod-login-username', 'CLIENT_USER');
-  await page.fill('#mod-login-password', 'CLIENT_PASSWORD');
-  await Promise.all([page.waitForNavigation(), page.click('#btn-login-submit')]);
+  await page.e2eSignIn(page, base, 'CLIENT_USER', 'CLIENT_PASSWORD');
 
   const labels = (await page.locator('.sidebar-item-title').allTextContents()).map(t => t.trim());
   check('client: admin menu shows the brand', labels.includes(brand) && !labels.includes('YOOtheme'), labels.join(','));

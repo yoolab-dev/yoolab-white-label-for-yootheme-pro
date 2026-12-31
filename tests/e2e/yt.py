@@ -9,11 +9,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+PORTS = {"wordpress": 8910, "joomla": 8911, "joomla54": 8912, "wordpress-php86": 8913, "joomla-php85": 8914}  # lab/docker-compose.yml
 STYLE = 0  # id of the YOOtheme template style on Joomla, set by the test
 
 
 class Session:
-    BASE = "http://localhost:8910"
+    BASE = ""  # the site, set by site_under_test.py
 
     def __init__(self, user: str, password: str = "yootheme-local-123") -> None:
         self.jar = http.cookiejar.CookieJar()
@@ -62,7 +63,6 @@ class Session:
 
 
 class JoomlaSession(Session):
-    BASE = "http://localhost:8911"
     ADMIN = "/administrator/index.php"
 
     def login(self, user, password):
@@ -93,10 +93,6 @@ class JoomlaSession(Session):
         data = {name: value for name, value in {**data, **fields}.items() if value is not None}
         key = "extension_id" if view == "plugin" else "id"
         return opened, self.request(f"{address}&layout=edit&{key}={record}", data)
-
-
-class Joomla54Session(JoomlaSession):
-    BASE = "http://localhost:8912"
 
 
 def form_token(html):

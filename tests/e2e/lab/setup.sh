@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the e2e lab and installs YOOtheme Pro on its three sites. Safe to run again.
+# Starts the e2e lab and installs YOOtheme Pro on its five sites. Safe to run again: what is there already stays.
 # Needs yootheme_{wp,j}_<version>.zip, see compose.sh.
 #
 # Usage: [YOOTHEME_VERSION=5.0.60] tests/e2e/lab/setup.sh
@@ -24,13 +24,15 @@ wait_for() { # <url>
     exit 2
 }
 
-wordpress() {
-    wp() { ./compose.sh exec -T wp-cli wp "$@" 2>/dev/null; }
-    wait_for http://localhost:8910/wp-login.php
-    wp core is-installed || wp core install --url=http://localhost:8910 --title="White Label Lab" \
+wordpress() { # <service> <port> <its wp-cli>
+    wp() { ./compose.sh exec -T "$cli" wp "$@" 2>/dev/null; }
+    local cli="$3"
+    wait_for "http://localhost:$2/wp-login.php"
+    wp core is-installed || wp core install --url="http://localhost:$2" --title="White Label Lab" \
         --admin_user=admin --admin_password=yootheme-local-123 --admin_email=admin@example.test --skip-email
-    wp theme install /pkg/yootheme_wp.zip --force --activate >/dev/null
-    echo "lab: WordPress $(wp core version), YOOtheme $(wp theme get yootheme --field=version)"
+    [[ "$(wp theme get yootheme --field=version) $(wp theme get yootheme --field=status)" == "$YOOTHEME_VERSION active" ]] \
+        || wp theme install /pkg/yootheme_wp.zip --force --activate >/dev/null
+    echo "lab: $1 WordPress $(wp core version), YOOtheme $(wp theme get yootheme --field=version), PHP $(./compose.sh exec -T "$1" php -r 'echo PHP_VERSION;')"
 }
 
 joomla() { # <service> <port> <database>
@@ -39,19 +41,26 @@ joomla() { # <service> <port> <database>
     wait_for "http://localhost:$2/administrator/index.php"
     prefix="$(./compose.sh exec -T "$1" php -r 'include "configuration.php"; echo (new JConfig)->dbprefix;')"
     # The Joomla 6 CLI refuses packages outside the site root.
-    ./compose.sh cp "$packages/yootheme_j_$YOOTHEME_VERSION.zip" "$1:/var/www/html/tmp/yootheme_j.zip" 2>/dev/null
-    ./compose.sh exec -T "$1" chown www-data:www-data tmp/yootheme_j.zip
-    ./compose.sh exec -T -u www-data "$1" php cli/joomla.php extension:install --path=tmp/yootheme_j.zip -n >/dev/null
-    ./compose.sh exec -T "$1" rm -f tmp/yootheme_j.zip
+    if ! ./compose.sh exec -T "$1" grep -q "<version>$YOOTHEME_VERSION</version>" templates/yootheme/templateDetails.xml 2>/dev/null; then
+        ./compose.sh cp "$packages/yootheme_j_$YOOTHEME_VERSION.zip" "$1:/var/www/html/tmp/yootheme_j.zip" 2>/dev/null
+        ./compose.sh exec -T "$1" chown www-data:www-data tmp/yootheme_j.zip
+        ./compose.sh exec -T -u www-data "$1" php cli/joomla.php extension:install --path=tmp/yootheme_j.zip -n >/dev/null
+        ./compose.sh exec -T "$1" rm -f tmp/yootheme_j.zip
+    fi
     sql "$3" "UPDATE ${prefix}template_styles SET home = IF(template = 'yootheme', '1', '0') WHERE client_id = 0"
-    echo "lab: $1 $(./compose.sh exec -T -u www-data "$1" php cli/joomla.php --version -n | tr -d '\n'), YOOtheme style $(sql "$3" "SELECT id FROM ${prefix}template_styles WHERE template = 'yootheme' AND home = '1'")"
+    echo "lab: $1 $(./compose.sh exec -T -u www-data "$1" php cli/joomla.php --version -n | tr -d '\n'), YOOtheme $(./compose.sh exec -T "$1" php -r 'echo simplexml_load_file("templates/yootheme/templateDetails.xml")->version;'), style $(sql "$3" "SELECT id FROM ${prefix}template_styles WHERE template = 'yootheme' AND home = '1'"), PHP $(./compose.sh exec -T "$1" php -r 'echo PHP_VERSION;')"
 }
 
 mkdir -p ../../../dist # or Docker creates it for the mount, owned by root
-./compose.sh up -d --build --wait db wordpress wp-cli joomla joomla54 >/dev/null 2>&1
-wordpress & wp_pid=$!
-joomla joomla 8911 joomla6 & j6_pid=$!
-joomla joomla54 8912 joomla54 & j54_pid=$!
+./compose.sh up -d --build --wait db >/dev/null 2>&1
+./compose.sh exec -T db mariadb -uroot -plab-local -e 'CREATE DATABASE IF NOT EXISTS wordpress86' # Joomla's image makes its own
+./compose.sh up -d --build --wait wordpress wp-cli joomla joomla54 wordpress-php86 wp-cli-php86 joomla-php85 >/dev/null 2>&1
+pids=()
+wordpress wordpress 8910 wp-cli & pids+=($!)
+wordpress wordpress-php86 8913 wp-cli-php86 & pids+=($!)
+joomla joomla 8911 joomla6 & pids+=($!)
+joomla joomla54 8912 joomla54 & pids+=($!)
+joomla joomla-php85 8914 joomla85 & pids+=($!)
 failed=0
-for pid in "$wp_pid" "$j6_pid" "$j54_pid"; do wait "$pid" || failed=1; done
+for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
 exit "$failed"

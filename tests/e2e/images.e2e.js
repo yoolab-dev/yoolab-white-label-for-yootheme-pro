@@ -14,10 +14,7 @@ async page => {
   }, [selector, which]);
 
   await page.context().clearCookies();
-  await page.goto(`${base}/wp-login.php`);
-  await page.fill('#user_login', 'admin');
-  await page.fill('#user_pass', 'yootheme-local-123');
-  await Promise.all([page.waitForNavigation(), page.click('#wp-submit')]);
+  await page.e2eSignIn(page, `${base}/wp-login.php`, 'admin', 'yootheme-local-123');
 
   const settings = `${base}/wp-admin/options-general.php?page=whitelabel`;
   await page.goto(settings);

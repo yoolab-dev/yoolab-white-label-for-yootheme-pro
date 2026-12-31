@@ -4,7 +4,8 @@ copy is taken away or cut short, as an update that stopped halfway does, and som
 visitors get the page, the agency can save, and a client neither changes a protected setting nor receives the API key.
 All of it is undone again, also when the script stops.
 
-Usage: python3 tests/e2e/faults.py <wordpress|joomla|joomla54|all> [guard]   (all: at the same time · guard: only the healthy plugin)
+Usage: python3 tests/e2e/faults.py <wordpress|joomla|joomla54|wordpress-php86|joomla-php85|all> [guard]
+  (all: at the same time · guard: only the healthy plugin; run.sh runs it for each site in Chrome)
   Installs dist/'s zip of VERSION (default 0.0.0-dev) first.
 """
 
@@ -16,7 +17,7 @@ import sys
 from pathlib import Path
 
 if sys.argv[1:2] == ["all"]:
-    sites = [subprocess.Popen([sys.executable, __file__, target, *sys.argv[2:]]) for target in ("wordpress", "joomla", "joomla54")]
+    sites = [subprocess.Popen([sys.executable, __file__, target, *sys.argv[2:]]) for target in ("wordpress", "joomla", "joomla54", "wordpress-php86", "joomla-php85")]
     signal.signal(signal.SIGTERM, lambda *_: [one.terminate() for one in sites])
     sys.exit(max(abs(one.wait()) for one in sites))
 
@@ -76,6 +77,8 @@ def look(name, locked=False, refused=False, agency=True, brand=True):
     elif name != "healthy" and name != "repaired":
         check(f"{name}: the log names it", '"event":"failed"' in log, log[-300:])
     check(f"{name}: no fatal error", "PHP Fatal" not in log, re.findall("PHP Fatal.*", log)[:1])
+    ours = sorted({line[:300] for line in re.findall(r"PHP (?:Deprecated|Notice|Warning|Parse error|Recoverable fatal error):.*", log) if re.search("white.?label", line, re.I)})
+    check(f"{name}: PHP reports nothing about the plugin", not ours, ours)
     check(f"{name}: no protected value in the log", "E2E-" not in log)
 
 
