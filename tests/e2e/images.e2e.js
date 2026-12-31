@@ -23,7 +23,7 @@ async page => {
   await page.evaluate(() => { document.querySelector('#whitelabel-logo').value = '999999999'; });
   await Promise.all([page.waitForNavigation(), page.click('#submit')]);
   const wrap = await page.locator('.wrap').innerText();
-  check('settings: an ID that is not an image is rejected', wrap.includes('were invalid') && wrap.includes('logo') && (await page.inputValue('#whitelabel-logo')) === '', wrap.slice(0, 160));
+  check('settings: an ID that is not an image is rejected', wrap.includes('were invalid') && wrap.includes('not saved: Logo.') && (await page.inputValue('#whitelabel-logo')) === '', wrap.slice(0, 160));
 
   const pick = async (field, id) => {
     await page.locator(`.whitelabel-media:has(#whitelabel-${field}) .whitelabel-choose`).click();

@@ -13,7 +13,7 @@ async page => {
   await page.fill('#whitelabel-theme_uri', 'http://acme.example/');
   await Promise.all([page.waitForNavigation(), page.click('#submit')]);
   const wrap = await page.locator('.wrap').innerText();
-  check('child theme: http author URL is rejected', wrap.includes('were invalid') && wrap.includes('theme_uri'), wrap.slice(0, 160));
+  check('child theme: http author URL is rejected', wrap.includes('were invalid') && wrap.includes('not saved: Author URL.'), wrap.slice(0, 160));
 
   await page.fill('#whitelabel-theme_author', 'Acme E2E GmbH');
   await page.fill('#whitelabel-theme_uri', 'https://acme.example/');

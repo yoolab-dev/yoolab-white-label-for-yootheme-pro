@@ -24,15 +24,17 @@ final class SettingsPage
         document.querySelectorAll('.whitelabel-media').forEach((box) => {
             const input = box.querySelector('input[type=hidden]');
             const img = box.querySelector('img');
+            const choose = box.querySelector('.whitelabel-choose');
             const remove = box.querySelector('.whitelabel-remove');
             let frame;
-            box.querySelector('.whitelabel-choose').addEventListener('click', (e) => {
+            choose.addEventListener('click', (e) => {
                 e.preventDefault();
                 frame ??= wp.media({title: box.dataset.title, library: {type: 'image'}, multiple: false, button: {text: box.dataset.button}});
                 frame.off('select').on('select', () => {
                     const a = frame.state().get('selection').first().toJSON();
                     input.value = String(a.id);
                     img.src = (a.sizes && a.sizes.medium ? a.sizes.medium : a).url;
+                    img.alt = a.alt || a.title || a.filename;
                     img.hidden = false;
                     remove.hidden = false;
                 });
@@ -42,11 +44,18 @@ final class SettingsPage
                 e.preventDefault();
                 input.value = '';
                 img.removeAttribute('src');
+                img.alt = '';
                 img.hidden = true;
+                choose.focus(); // this button goes, and the focus would go with it
                 remove.hidden = true;
             });
         });
         JS;
+
+    private const IMAGES = [Settings::LOGO, Settings::ICON, Settings::THEME_SCREENSHOT];
+
+    /** @var array<string> the fields the last save refused */
+    private array $rejected = [];
 
     public function __construct(private readonly WordpressPlatform $platform) {}
 
@@ -121,7 +130,7 @@ final class SettingsPage
         $input = array_diff_key($input, array_flip($settings->locked));
         $result = Settings::validate($input + $settings->toArray());
         // An ID is only valid if it names an image in this site's media library.
-        foreach ([Settings::LOGO, Settings::ICON, Settings::THEME_SCREENSHOT] as $field) {
+        foreach (self::IMAGES as $field) {
             $id = $result['values'][$field];
             if (isset($input[$field]) && $id !== '' && $this->platform->imageUrl($id) === '' && !in_array($field, $result['errors'], true)) {
                 $result['errors'][] = $field;
@@ -195,6 +204,7 @@ final class SettingsPage
 
         $notice = isset($_GET['whitelabel']) ? sanitize_key(wp_unslash($_GET['whitelabel'])) : '';
         $rejected = get_transient($this->errorKey());
+        $this->rejected = is_array($rejected) ? array_map(Typed::string(...), $rejected) : [];
         delete_transient($this->errorKey());
         $childError = get_transient($this->childErrorKey());
         delete_transient($this->childErrorKey());
@@ -204,7 +214,7 @@ final class SettingsPage
         if ($notice === 'saved') {
             $this->notice('success', __('Settings saved.', 'yoolab-white-label-for-yootheme-pro'));
         } elseif ($notice === 'invalid') {
-            $fields = is_array($rejected) ? implode(', ', array_map(Typed::string(...), $rejected)) : '';
+            $fields = implode(', ', array_map(self::label(...), $this->rejected));
             /* translators: %s: names of the fields */
             $this->notice('error', sprintf(__('Some values were invalid and were not saved: %s.', 'yoolab-white-label-for-yootheme-pro'), $fields));
         } elseif ($notice === 'child_theme_failed') {
@@ -218,46 +228,42 @@ final class SettingsPage
         wp_nonce_field(self::ACTION);
         echo '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '"><table class="form-table" role="presentation">';
 
-        $this->row(Settings::BRAND, __('Brand name', 'yoolab-white-label-for-yootheme-pro'), sprintf(
+        $this->row(Settings::BRAND, sprintf(
             '<input type="text" id="whitelabel-brand" name="brand" class="regular-text" maxlength="%d" value="%s"%s>',
             Settings::MAX_BRAND,
             esc_attr($settings->brand),
-            $this->lockAttr($settings, Settings::BRAND),
-        ), __('Empty keeps the YOOtheme name.', 'yoolab-white-label-for-yootheme-pro'), $settings);
+            $this->attributes($settings, Settings::BRAND),
+        ), $settings);
 
-        $this->row(Settings::HELP_URL, __('Help URL', 'yoolab-white-label-for-yootheme-pro'), sprintf(
+        $this->row(Settings::HELP_URL, sprintf(
             '<input type="url" id="whitelabel-help_url" name="help_url" class="regular-text" placeholder="https://" value="%s"%s>',
             esc_attr($settings->helpUrl),
-            $this->lockAttr($settings, Settings::HELP_URL),
-        ), __('https only. Empty keeps the YOOtheme help link.', 'yoolab-white-label-for-yootheme-pro'), $settings);
+            $this->attributes($settings, Settings::HELP_URL),
+        ), $settings);
 
-        $this->row(Settings::HIDE_TECHNICAL, __('Technical panels', 'yoolab-white-label-for-yootheme-pro'), sprintf(
+        $this->row(Settings::HIDE_TECHNICAL, sprintf(
             '<label><input type="checkbox" id="whitelabel-hide_technical" name="hide_technical" value="1"%s%s> %s</label>',
             checked($settings->hideTechnical, true, false),
-            $this->lockAttr($settings, Settings::HIDE_TECHNICAL),
+            $this->attributes($settings, Settings::HIDE_TECHNICAL),
             esc_html__('Hide API Key, Advanced, System Check and About from clients, and keep their values unchanged when clients save', 'yoolab-white-label-for-yootheme-pro'),
-        ), '', $settings);
+        ), $settings);
 
-        $this->row(Settings::HIDE_HELP, __('Help', 'yoolab-white-label-for-yootheme-pro'), sprintf(
+        $this->row(Settings::HIDE_HELP, sprintf(
             '<label><input type="checkbox" id="whitelabel-hide_help" name="hide_help" value="1"%s%s> %s</label>',
             checked($settings->hideHelp, true, false),
-            $this->lockAttr($settings, Settings::HIDE_HELP),
+            $this->attributes($settings, Settings::HIDE_HELP),
             esc_html__('Hide YOOtheme help videos, links and news from clients', 'yoolab-white-label-for-yootheme-pro'),
-        ), '', $settings);
+        ), $settings);
 
         $this->row(
             Settings::LOGO,
-            __('Logo', 'yoolab-white-label-for-yootheme-pro'),
             $this->mediaControl($settings, Settings::LOGO),
-            __('Shown at the top of the customizer sidebar, up to 40 pixels high. Empty shows the brand name.', 'yoolab-white-label-for-yootheme-pro'),
             $settings,
         );
 
         $this->row(
             Settings::ICON,
-            __('Admin icon', 'yoolab-white-label-for-yootheme-pro'),
             $this->mediaControl($settings, Settings::ICON),
-            __('Replaces the YOOtheme icon in the admin menu and admin bar. Only its shape is used, painted in the admin colours: use a square image with a transparent background.', 'yoolab-white-label-for-yootheme-pro'),
             $settings,
         );
 
@@ -267,24 +273,22 @@ final class SettingsPage
             . esc_html__('Appearance → Themes shows the theme name, author and screenshot. A child theme carries your brand there and keeps YOOtheme Pro, its updates and your settings: on first activation YOOtheme copies the current theme settings, menus and widgets to it.', 'yoolab-white-label-for-yootheme-pro')
             . '</p><table class="form-table" role="presentation">';
 
-        $this->row(Settings::THEME_AUTHOR, __('Author', 'yoolab-white-label-for-yootheme-pro'), sprintf(
+        $this->row(Settings::THEME_AUTHOR, sprintf(
             '<input type="text" id="whitelabel-theme_author" name="theme_author" class="regular-text" maxlength="%d" value="%s"%s>',
             Settings::MAX_AUTHOR,
             esc_attr($settings->themeAuthor),
-            $this->lockAttr($settings, Settings::THEME_AUTHOR),
-        ), '', $settings);
+            $this->attributes($settings, Settings::THEME_AUTHOR),
+        ), $settings);
 
-        $this->row(Settings::THEME_URI, __('Author URL', 'yoolab-white-label-for-yootheme-pro'), sprintf(
+        $this->row(Settings::THEME_URI, sprintf(
             '<input type="url" id="whitelabel-theme_uri" name="theme_uri" class="regular-text" placeholder="https://" value="%s"%s>',
             esc_attr($settings->themeUri),
-            $this->lockAttr($settings, Settings::THEME_URI),
-        ), __('https only.', 'yoolab-white-label-for-yootheme-pro'), $settings);
+            $this->attributes($settings, Settings::THEME_URI),
+        ), $settings);
 
         $this->row(
             Settings::THEME_SCREENSHOT,
-            __('Screenshot', 'yoolab-white-label-for-yootheme-pro'),
             $this->mediaControl($settings, Settings::THEME_SCREENSHOT),
-            __('Shown on the Themes screen. WordPress recommends 1200 × 900 pixels.', 'yoolab-white-label-for-yootheme-pro'),
             $settings,
         );
 
@@ -314,24 +318,26 @@ final class SettingsPage
         $id = $settings->toArray()[$field];
         $id = is_string($id) ? $id : '';
         $preview = $id !== '' ? wp_get_attachment_image_url((int) $id, 'medium') : false;
-        $locked = $this->lockAttr($settings, $field);
+        $title = $id !== '' ? trim(get_the_title((int) $id)) : '';
 
         return sprintf(
             '<div class="whitelabel-media" data-title="%1$s" data-button="%2$s">'
             . '<input type="hidden" id="whitelabel-%3$s" name="%3$s" value="%4$s"%5$s>'
-            . '<img src="%6$s" alt="" style="display:block;max-width:240px;max-height:64px;margin-bottom:8px;background:#f0f0f1"%7$s>'
-            . '<button type="button" class="button whitelabel-choose"%5$s>%8$s</button> '
-            . '<button type="button" class="button-link whitelabel-remove"%9$s%5$s>%10$s</button></div>',
+            . '<img src="%6$s" alt="%11$s" style="display:block;max-width:240px;max-height:64px;margin-bottom:8px;background:#f0f0f1"%7$s>'
+            . '<button type="button" class="button whitelabel-choose" id="whitelabel-%3$s-choose" aria-labelledby="whitelabel-%3$s-choose whitelabel-%3$s-label"%12$s>%8$s</button> '
+            . '<button type="button" class="button-link whitelabel-remove" id="whitelabel-%3$s-remove" aria-labelledby="whitelabel-%3$s-remove whitelabel-%3$s-label"%9$s%5$s>%10$s</button></div>',
             esc_attr__('Choose an image', 'yoolab-white-label-for-yootheme-pro'),
             esc_attr__('Use this image', 'yoolab-white-label-for-yootheme-pro'),
             esc_attr($field),
             esc_attr($id),
-            $locked,
+            $settings->isLocked($field) ? ' disabled' : '',
             esc_url(is_string($preview) ? $preview : ''),
             is_string($preview) ? '' : ' hidden',
             esc_html__('Choose image', 'yoolab-white-label-for-yootheme-pro'),
             $id !== '' ? '' : ' hidden',
             esc_html__('Remove', 'yoolab-white-label-for-yootheme-pro'),
+            esc_attr($title),
+            $this->attributes($settings, $field),
         );
     }
 
@@ -369,20 +375,67 @@ final class SettingsPage
         return 'whitelabel_child_error_' . get_current_user_id();
     }
 
-    private function row(string $field, string $label, string $control, string $help, Settings $settings): void
+    private static function label(string $field): string
     {
-        $locked = $settings->isLocked($field)
-            ? ' <p class="description">' . esc_html__('Locked in wp-config.php.', 'yoolab-white-label-for-yootheme-pro') . '</p>'
-            : '';
-        $desc = $help !== '' ? '<p class="description">' . esc_html($help) . '</p>' : '';
-
-        // $control is built above from escaped parts only.
-        printf('<tr><th scope="row"><label for="whitelabel-%s">%s</label></th><td>%s%s%s</td></tr>', esc_attr($field), esc_html($label), $control, $desc, $locked);
+        return match ($field) {
+            Settings::BRAND => __('Brand name', 'yoolab-white-label-for-yootheme-pro'),
+            Settings::HELP_URL => __('Help URL', 'yoolab-white-label-for-yootheme-pro'),
+            Settings::HIDE_TECHNICAL => __('Technical panels', 'yoolab-white-label-for-yootheme-pro'),
+            Settings::HIDE_HELP => __('Help', 'yoolab-white-label-for-yootheme-pro'),
+            Settings::LOGO => __('Logo', 'yoolab-white-label-for-yootheme-pro'),
+            Settings::ICON => __('Admin icon', 'yoolab-white-label-for-yootheme-pro'),
+            Settings::THEME_AUTHOR => __('Author', 'yoolab-white-label-for-yootheme-pro'),
+            Settings::THEME_URI => __('Author URL', 'yoolab-white-label-for-yootheme-pro'),
+            Settings::THEME_SCREENSHOT => __('Screenshot', 'yoolab-white-label-for-yootheme-pro'),
+            default => $field,
+        };
     }
 
-    private function lockAttr(Settings $settings, string $field): string
+    private static function help(string $field): string
     {
-        return $settings->isLocked($field) ? ' disabled' : '';
+        return match ($field) {
+            Settings::BRAND => __('Empty keeps the YOOtheme name.', 'yoolab-white-label-for-yootheme-pro'),
+            Settings::HELP_URL => __('https only. Empty keeps the YOOtheme help link.', 'yoolab-white-label-for-yootheme-pro'),
+            Settings::LOGO => __('Shown at the top of the customizer sidebar, up to 40 pixels high. Empty shows the brand name.', 'yoolab-white-label-for-yootheme-pro'),
+            Settings::ICON => __('Replaces the YOOtheme icon in the admin menu and admin bar. Only its shape is used, painted in the admin colours: use a square image with a transparent background.', 'yoolab-white-label-for-yootheme-pro'),
+            Settings::THEME_URI => __('https only.', 'yoolab-white-label-for-yootheme-pro'),
+            Settings::THEME_SCREENSHOT => __('Shown on the Themes screen. WordPress recommends 1200 × 900 pixels.', 'yoolab-white-label-for-yootheme-pro'),
+            default => '',
+        };
+    }
+
+    private function row(string $field, string $control, Settings $settings): void
+    {
+        // A picture has no field a label could belong to: its buttons take their names from this text.
+        $label = in_array($field, self::IMAGES, true)
+            ? sprintf('<span id="whitelabel-%s-label">%s</span>', esc_attr($field), esc_html(self::label($field)))
+            : sprintf('<label for="whitelabel-%s">%s</label>', esc_attr($field), esc_html(self::label($field)));
+        $texts = '';
+        foreach ($this->texts($settings, $field) as $id => $text) {
+            $texts .= sprintf('<p class="description" id="%s">%s</p>', esc_attr($id), esc_html($text));
+        }
+
+        // $control is built above from escaped parts only.
+        printf('<tr><th scope="row">%s</th><td>%s%s</td></tr>', $label, $control, $texts);
+    }
+
+    /** @return array<string, string> what stands below a field, by the id its control refers to */
+    private function texts(Settings $settings, string $field): array
+    {
+        return array_filter([
+            "whitelabel-{$field}-help" => self::help($field),
+            "whitelabel-{$field}-locked" => $settings->isLocked($field) ? __('Locked in wp-config.php.', 'yoolab-white-label-for-yootheme-pro') : '',
+        ]);
+    }
+
+    /** The attributes every control of a field has: locked, explained by the texts below it, refused by the last save. */
+    private function attributes(Settings $settings, string $field): string
+    {
+        $ids = implode(' ', array_keys($this->texts($settings, $field)));
+
+        return ($settings->isLocked($field) ? ' disabled' : '')
+            . ($ids !== '' ? ' aria-describedby="' . esc_attr($ids) . '"' : '')
+            . (in_array($field, $this->rejected, true) && !in_array($field, self::IMAGES, true) ? ' aria-invalid="true"' : '');
     }
 
     /** @param list<string> $rejected */

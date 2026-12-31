@@ -26,7 +26,7 @@ async page => {
   await page.fill('#whitelabel-help_url', 'http://insecure.example/');
   await Promise.all([page.waitForNavigation(), page.click('#submit')]);
   let wrap = await page.locator('.wrap').innerText();
-  check('settings: http help URL is rejected', wrap.includes('were invalid') && wrap.includes('help_url'), wrap.slice(0, 160));
+  check('settings: http help URL is rejected', wrap.includes('were invalid') && wrap.includes('not saved: Help URL.'), wrap.slice(0, 160));
   check('settings: valid brand saved alongside the rejected URL', (await page.inputValue('#whitelabel-brand')) === brand && (await page.inputValue('#whitelabel-help_url')) === '');
 
   await page.fill('#whitelabel-help_url', help);

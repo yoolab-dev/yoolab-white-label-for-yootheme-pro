@@ -144,13 +144,17 @@ run() {
       try { results = JSON.parse(raw); if (typeof results === "string") results = JSON.parse(results); }
       catch { console.error("e2e: unexpected output:\n" + raw.slice(0, 1500)); process.exit(2); }
       let failed = 0;
+      // a11y.e2e.js also returns what is wrong without the plugin (told, not counted) and what its second run needs.
+      for (const { note } of results) if (note) console.log(`note  ${note}`);
+      for (const { seen } of results) if (seen) require("fs").writeFileSync(process.argv[3], JSON.stringify(seen));
+      results = results.filter(r => r.name);
       for (const r of results) {
         if (!r.pass) failed++;
         console.log(`${r.pass ? "PASS" : "FAIL"}  ${r.name}${r.detail ? "  (" + r.detail + ")" : ""}`);
       }
       console.log(`${results.length - failed}/${results.length} passed (${process.argv[2]})\n`);
       process.exit(failed ? 1 : 0);
-    ' "$work/out" "$label" || status=$?
+    ' "$work/out" "$label" "$work/seen" || status=$?
         # Exit 2 = no results at all (the browser stalled, e.g. a customizer that never
         # loaded): run the script once more, visibly. Assertion failures (exit 1) are final.
         if [[ "$status" -eq 2 && "$attempt" -eq 1 ]]; then
@@ -160,6 +164,14 @@ run() {
         if [[ "$status" -ne 0 ]]; then failed=1; fi
         break
     done
+}
+
+# a11y <on|off> <user> <password> <sed-expr...>: the keyboard and axe-core (a11y.e2e.js), with the plugin on first, then with it off.
+a11y() {
+    local mode="$1" user="$2" password="$3"
+    shift 3
+    run a11y.e2e.js "$platform-a11y-$mode" -e "/^SEEN\$/{r $work/seen" -e 'd}' -e "s#RUN_MODE#$mode#g" -e "s#WANTED_BROWSER#$browser#g" \
+        -e "s#BRAND_VALUE#${brand}#g" -e "s#CLIENT_USER#$user#" -e "s#CLIENT_PASSWORD#$password#" "$@"
 }
 
 # expect_state <label> <want> <got>
@@ -182,6 +194,8 @@ log_checks() {
     fi
 }
 
+[[ -f "$root/node_modules/axe-core/axe.min.js" ]] || { echo "e2e: axe-core is missing, run: npm ci" >&2; exit 2; }
+echo null >"$work/seen"
 mkdir -p "$root/.playwright"
 cd "$root"
 since="$(log_mark "$target")"
@@ -243,6 +257,9 @@ if [[ "$platform" == wordpress ]]; then
         exit 2
     fi
     run images.e2e.js wordpress-images -e "s#BRAND_VALUE#${brand}#g" -e "s#LOGO_ID#${logo_id}#g" -e "s#ICON_ID#${icon_id}#g"
+
+    echo "== WordPress: keyboard and assistive technology"
+    a11y on "$user" "$pass"
 
     echo "== WordPress: child theme (download)"
     shot_id="$(json_field "$media" screenshot)"
@@ -309,6 +326,7 @@ if [[ "$platform" == wordpress ]]; then
         exit 2
     fi
     run inactive.e2e.js wordpress-inactive
+    a11y off "$user" "$pass"
 
     echo "== WordPress: uninstall"
     before="$(wp_fixture leftovers)"
@@ -372,6 +390,7 @@ if [[ "$platform" == joomla ]]; then
     docker exec "$j_cid" chown -R www-data:www-data /var/www/html/images/whitelabel-e2e
     joomla_fixture quickicon_on >/dev/null
     run joomla-images.e2e.js joomla-images -e "s#BRAND_VALUE#${brand}#g" -e "s#THEME_ID#${theme_id}#g" -e "s#EXTENSION_ID#${ext_id}#g"
+    a11y on "$j_user" "$j_pass" -e "s#THEME_ID#${theme_id}#g" -e "s#EXTENSION_ID#${ext_id}#g"
     joomla_fixture quickicon_off >/dev/null
     echo
 
@@ -394,6 +413,9 @@ if [[ "$platform" == joomla ]]; then
     echo "== Joomla: plugin off"
     joomla_fixture disable >/dev/null # the Joomla 5.4 CLI has no extension:disable
     run joomla-inactive.e2e.js joomla-inactive
+    joomla_fixture quickicon_on >/dev/null
+    a11y off "$j_user" "$j_pass" -e "s#THEME_ID#${theme_id}#g" -e "s#EXTENSION_ID#${ext_id}#g"
+    joomla_fixture quickicon_off >/dev/null
 
     echo "== Joomla: uninstall"
     before="$(joomla_fixture storage)"

@@ -118,4 +118,90 @@ namespace WhiteLabel\Wordpress {
     {
         return htmlspecialchars($text, ENT_QUOTES);
     }
+
+    function esc_html(string $text): string
+    {
+        return htmlspecialchars($text, ENT_QUOTES, double_encode: false);
+    }
+
+    function esc_attr(string $text): string
+    {
+        return htmlspecialchars($text, ENT_QUOTES, double_encode: false);
+    }
+
+    function esc_attr__(string $text, string $domain): string
+    {
+        return esc_attr($text);
+    }
+
+    function __(string $text, string $domain): string
+    {
+        return $text;
+    }
+
+    function sanitize_key(string $key): string
+    {
+        return (string) preg_replace('/[^a-z0-9_\-]/', '', strtolower($key));
+    }
+
+    function get_transient(string $name): mixed
+    {
+        return $GLOBALS['wp_site']['transients'][$name] ?? false;
+    }
+
+    function delete_transient(string $name): bool
+    {
+        unset($GLOBALS['wp_site']['transients'][$name]);
+
+        return true;
+    }
+
+    function wp_nonce_field(string $action): void
+    {
+        echo '<input type="hidden" name="_wpnonce" value="' . $action . '">';
+    }
+
+    function submit_button(string $text): void
+    {
+        echo '<input type="submit" id="submit" value="' . esc_attr($text) . '">';
+    }
+
+    function checked(mixed $checked, mixed $current, bool $display): string
+    {
+        return $checked === $current ? " checked='checked'" : '';
+    }
+
+    function wp_get_attachment_image_url(int $id, string $size): string|false
+    {
+        return wp_get_attachment_url($id);
+    }
+
+    function get_the_title(int $id): string
+    {
+        return $GLOBALS['wp_site']['titles'][$id] ?? '';
+    }
+
+    function remove_accents(string $text): string
+    {
+        return $text;
+    }
+
+    /** No theme is installed here. */
+    function wp_get_theme(string $folder): object
+    {
+        return new class {
+            public function exists(): bool
+            {
+                return false;
+            }
+        };
+    }
+
+    // UpdatesTest has its own, and may have been read before.
+    if (!\function_exists(__NAMESPACE__ . '\\esc_url')) {
+        function esc_url(string $url): string
+        {
+            return htmlspecialchars($url, ENT_QUOTES);
+        }
+    }
 }

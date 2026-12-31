@@ -149,3 +149,83 @@ describe('the form', function () {
             ->and($this->log->events()[0])->toMatchArray(['event' => 'settings_saved', 'rejected' => ['help_url', 'icon', 'logo'], 'user_id' => 42]);
     });
 });
+
+describe('the page', function () {
+    beforeEach(function () {
+        $this->page = new SettingsPage($this->platform);
+        $this->open = function (array $get = []): Dom\HTMLDocument {
+            $_GET = $get;
+            ob_start();
+            try {
+                $this->page->render();
+            } finally {
+                $html = (string) ob_get_clean();
+                $_GET = [];
+            }
+
+            return Dom\HTMLDocument::createFromString('<!doctype html><title>x</title>' . $html, LIBXML_NOERROR);
+        };
+        $this->text = static fn(Dom\HTMLDocument $page, string $ids): array => array_map(
+            static fn(string $id): string => trim((string) $page->getElementById($id)?->textContent),
+            array_filter(explode(' ', $ids)),
+        );
+    });
+
+    it('shows a client nothing', function () {
+        $GLOBALS['wp_site']['can'] = ['edit_theme_options'];
+
+        expect(($this->open)()->body->textContent)->toBe('');
+    });
+
+    it('gives every field the text that explains it, and each picture\'s buttons a name of their own', function () {
+        $page = ($this->open)();
+        foreach (['brand' => 'Empty keeps the YOOtheme name.', 'help_url' => 'https only. Empty keeps the YOOtheme help link.', 'theme_uri' => 'https only.'] as $field => $help) {
+            expect(($this->text)($page, (string) $page->getElementById("whitelabel-{$field}")->getAttribute('aria-describedby')))->toBe([$help]);
+        }
+        foreach (['logo' => 'Logo', 'icon' => 'Admin icon', 'theme_screenshot' => 'Screenshot'] as $field => $label) {
+            $choose = $page->getElementById("whitelabel-{$field}-choose");
+            $remove = $page->getElementById("whitelabel-{$field}-remove");
+            expect(($this->text)($page, (string) $choose->getAttribute('aria-labelledby')))->toBe(['Choose image', $label])
+                ->and(($this->text)($page, (string) $remove->getAttribute('aria-labelledby')))->toBe(['Remove', $label])
+                ->and(($this->text)($page, (string) $choose->getAttribute('aria-describedby')))->toHaveCount(1)
+                ->and($remove->hasAttribute('hidden'))->toBeTrue();
+        }
+        foreach ($page->querySelectorAll('label[for]') as $label) {
+            expect($page->getElementById((string) $label->getAttribute('for'))?->getAttribute('type'))->not->toBeNull()->not->toBe('hidden');
+        }
+        expect($page->querySelectorAll('.description:not([id])')->length)->toBe(0)->and($page->querySelectorAll('[aria-invalid]')->length)->toBe(0);
+    });
+
+    it('names a chosen picture, and escapes its name', function () {
+        $GLOBALS['wp_site']['options']['whitelabel'] = ['logo' => '7'];
+        $GLOBALS['wp_site']['titles'] = [7 => 'Acme "logo" <b>'];
+        $page = ($this->open)();
+
+        expect($page->querySelector('.whitelabel-media img')->getAttribute('alt'))->toBe('Acme "logo" <b>')
+            ->and($page->getElementById('whitelabel-logo-remove')->hasAttribute('hidden'))->toBeFalse()
+            ->and($page->querySelectorAll('.whitelabel-media img')[1]->getAttribute('alt'))->toBe('');
+    });
+
+    it('says which values were refused as the form names them, marks the fields, and forgets it', function () {
+        $GLOBALS['wp_site']['transients'] = ['whitelabel_error_42' => ['help_url', 'icon']];
+        $page = ($this->open)(['whitelabel' => 'invalid']);
+
+        expect($page->querySelector('.notice-error')->textContent)->toBe('Some values were invalid and were not saved: Help URL, Admin icon.')
+            ->and(array_map(static fn(Dom\Element $field): string => $field->id, iterator_to_array($page->querySelectorAll('[aria-invalid="true"]'))))->toBe(['whitelabel-help_url'])
+            ->and($GLOBALS['wp_site']['transients'])->toBe([]);
+    });
+
+    it('says what the server locked', function () {
+        $GLOBALS['wp_site']['constants'] = ['WHITELABEL_NAME' => 'Acme', 'WHITELABEL_LOGO' => 7, 'WHITELABEL_HIDE_HELP' => true];
+        $page = ($this->open)();
+        $locked = static fn(string $id): array => [$page->getElementById($id)->hasAttribute('disabled'), (string) $page->getElementById($id)->getAttribute('aria-describedby')];
+
+        expect($locked('whitelabel-brand'))->toBe([true, 'whitelabel-brand-help whitelabel-brand-locked'])
+            ->and($locked('whitelabel-logo-choose'))->toBe([true, 'whitelabel-logo-help whitelabel-logo-locked'])
+            ->and($locked('whitelabel-logo-remove')[0])->toBeTrue()
+            ->and($locked('whitelabel-logo')[0])->toBeTrue()
+            ->and($locked('whitelabel-hide_help'))->toBe([true, 'whitelabel-hide_help-locked'])
+            ->and($locked('whitelabel-help_url'))->toBe([false, 'whitelabel-help_url-help'])
+            ->and($page->getElementById('whitelabel-brand-locked')->textContent)->toBe('Locked in wp-config.php.');
+    });
+});
