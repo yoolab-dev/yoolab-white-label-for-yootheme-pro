@@ -67,10 +67,11 @@ SEEN
     return { context, page };
   }
 
+  // Once per page: after it Firefox and WebKit go on from where the focus was, not from the top.
   // Tab from the top until the focus leaves the page, enters a frame (the preview: a page of the site) or meets a stop again.
   async function walk(page) {
     const stops = [];
-    await page.evaluate(() => { document.activeElement?.blur?.(); window.scrollTo(0, 0); window.e2eStops = []; });
+    await page.evaluate(() => { document.activeElement?.blur?.(); window.e2eStops = []; });
     while (stops.length < 200) {
       await page.keyboard.press('Tab');
       // Firefox moves the focus a moment after the key.
@@ -103,9 +104,10 @@ SEEN
     })));
   }, [OURS, PASSING, known]);
 
-  async function look(page, name) {
+  async function look(page, name, load) {
     for (const [size, viewport] of Object.entries(sizes)) {
       await page.setViewportSize(viewport);
+      await load();
       await settled(page);
       const found = await audit(page), stops = await walk(page);
       seen[`${name}, ${size}`] = { found: found.filter(v => !v.passing).map(v => ({ ...v, html: plain(v.html) })), stops: stops.filter(s => !s.passing) };
@@ -120,26 +122,21 @@ SEEN
 
   // The visitor's page has nothing of the plugin.
   const visitor = await open(null);
-  await visitor.page.goto(`${base}/`);
-  await look(visitor.page, 'a visitor on the home page');
+  await look(visitor.page, 'a visitor on the home page', () => visitor.page.goto(`${base}/`));
   await visitor.context.close();
 
   for (const user of Object.keys(users)) {
     const { context, page } = await open(user);
-    await page.goto(base + (joomla ? '/administrator/index.php' : '/wp-admin/index.php'));
-    await look(page, `the ${user} in the administrator`);
+    await look(page, `the ${user} in the administrator`, () => page.goto(base + (joomla ? '/administrator/index.php' : '/wp-admin/index.php')));
     const entry = seen[`the ${user} in the administrator, desktop`].stops.filter(s => /YOOtheme/.test(s.name) && s.tag === 'a');
     check(`the ${user} in the administrator: Tab reaches YOOtheme's customizer, and it shows`, entry.length > 0 && entry.every(s => s.shown), entry);
-    if (!joomla) { await page.goto(`${base}/`); await look(page, `the ${user} on the home page`); }
-    await page.goto(customizer);
-    await section(page);
-    await look(page, `the ${user} in the customizer`);
-    await page.goto(customizer); // the walk may have left it elsewhere
-    await section(page);
-    // The client on WordPress has the site in German.
-    await page.getByRole('link', { name: /^(Settings|Einstellungen)$/ }).first().click();
-    await settled(page);
-    await look(page, `the ${user} in the customizer's settings`);
+    if (!joomla) await look(page, `the ${user} on the home page`, () => page.goto(`${base}/`));
+    const enter = async () => { await page.goto(customizer); await section(page); };
+    await look(page, `the ${user} in the customizer`, enter);
+    await look(page, `the ${user} in the customizer's settings`, async () => {
+      await enter();
+      await page.getByRole('link', { name: /^(Settings|Einstellungen)$/ }).first().click(); // the client on WordPress has the site in German
+    });
     await context.close();
   }
 
@@ -173,9 +170,13 @@ SEEN
     for (let n = 0; n < 200 && !await there(); n++) { await page.keyboard.press(key); await page.waitForTimeout(30); }
     return there();
   };
-  await page.goto(settings);
+  const enter = async what => { // Enter on something that sends the form
+    const [sent] = await Promise.all([page.waitForNavigation().then(() => true, () => false), page.keyboard.press('Enter')]);
+    check(`settings: Enter on ${what} sends the form`, sent, await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 200)));
+  };
   for (const [size, viewport] of Object.entries(sizes)) {
     await page.setViewportSize(viewport);
+    await page.goto(settings);
     await settled(page);
     const found = await audit(page), stops = (await walk(page)).filter(s => s.ours);
     const mine = found.filter(v => v.ours);
@@ -194,6 +195,8 @@ SEEN
     check(`settings, ${size}: every label belongs to a control that can be used`, loose.length === 0, loose);
   }
   await page.setViewportSize(sizes.desktop);
+  await page.goto(settings);
+  await settled(page);
 
   if (!joomla) {
     const help = await page.evaluate(() => [...document.querySelectorAll('.wrap td .description')].filter(p => !document.querySelector(`[aria-describedby~="${p.id || '-'}"]`)).map(p => p.textContent.trim().slice(0, 40)));
@@ -217,11 +220,11 @@ SEEN
     check('settings: Tab reaches the help address', await reach('#whitelabel-help_url', 'Shift+Tab'), await focus());
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('http://insecure.example/');
-    await Promise.all([page.waitForNavigation(), page.keyboard.press('Enter')]);
+    await enter('the help address');
     const refused = await page.evaluate(() => ({ notice: document.querySelector('.wrap .notice-error')?.textContent.trim() ?? '', invalid: [...document.querySelectorAll('.wrap [aria-invalid="true"]')].map(el => el.id) }));
     check('settings: a refused value is named as in the form, and marked there', refused.notice.includes('Help URL') && !refused.notice.includes('help_url') && refused.invalid.join() === 'whitelabel-help_url', refused);
     check('settings: Tab reaches "Save Changes"', await reach('#submit'), await focus());
-    await Promise.all([page.waitForNavigation(), page.keyboard.press('Enter')]);
+    await enter('"Save Changes"');
     check('settings: saved with the keyboard', (await page.locator('.wrap').innerText()).includes('Settings saved'));
   } else {
     check('settings: Tab reaches the brand', await reach('#jform_params_brand'));
@@ -235,7 +238,7 @@ SEEN
     await page.keyboard.press(was === '1' ? 'ArrowRight' : 'ArrowLeft');
     check('settings: the arrow keys turn it off and on', was === '1' && other === '0' && await value() === '1', [was, other]);
     check('settings: Shift+Tab reaches "Save"', await reach('.button-apply', 'Shift+Tab'));
-    await Promise.all([page.waitForNavigation(), page.keyboard.press('Enter')]);
+    await enter('"Save"');
     check('settings: saved with the keyboard', /saved/i.test(await page.locator('#system-message-container').innerText()));
     await Promise.all([page.waitForNavigation(), page.locator('.button-cancel').click()]); // or the plugin stays checked out, and nobody else can open it
   }
