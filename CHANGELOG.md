@@ -73,7 +73,7 @@ stays on 0.5.1, which keeps working but gets no more updates, security fixes inc
   critical security flaws in Joomla itself.
 - **YOOtheme Pro 5.0.60 is the declared minimum:** 5.0.0-5.0.59 let anyone run code on the server
   (CVE-2026-154967). The plugin does not block older versions.
-- **Author:** Lucas C.S. (https://github.com/lucascouts) in the WordPress plugin header and the
+- **Author:** now stated in the WordPress plugin header and the
   Joomla manifest, which showed no author before.
 - The same commit now always builds the same zip files, with a `SHA256SUMS` file.
 
