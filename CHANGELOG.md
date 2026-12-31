@@ -2,6 +2,33 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **WordPress 7.2 or newer is required** (it was 6.7): only the newest WordPress version is supported from now on. A site
+  below it keeps the version it has and gets no more updates of this plugin, security fixes included, until WordPress is
+  updated. Joomla (5.4.12 on Joomla 5, 6.2.2 on Joomla 6) and PHP 8.4 stay.
+- **Joomla:** the update is no longer offered to a site on Joomla 6.0 or 6.1, lines Joomla no longer maintains; such a site was
+  offered it and then refused by the installer.
+- Development: the code is checked against WordPress's and Joomla's own code, on both Joomla lines. `composer mutate` puts some
+  970 small faults into the code, one at a time, and fails when the tests notice fewer than 90 % of them. The browser checks
+  run on two more sites on the newest PHP, and use the keyboard and axe-core with and without the plugin. Nothing changes on
+  your site.
+
+### Fixed
+
+- **Clients could see the technical panels** when another plugin had added a field without a name to one of them, or when the
+  database refused to store the list of protected keys. The API key was kept out of their page and their saves could not change
+  the protected settings, as always; the panels are hidden now too.
+- **WordPress, Settings → White Label, for keyboard and screen reader:**
+  - the buttons *Choose image* and *Remove* say which picture they are for: the logo, the admin icon or the screenshot;
+  - after *Remove* the focus is on *Choose image*; it was lost, and the next Tab started at the top of the page;
+  - the text below a field is read with the field, and the chosen picture has a name;
+  - a value that is refused is named as in the form (*Help URL*, not `help_url`), and its field is marked.
+- **WordPress:** a request that sent a list in the place of a text to the settings form ended in an error page. The field counts
+  as empty now.
+
 ## [0.6.0] - 2026-12-30
 
 **This version needs PHP 8.4 or newer.** On Joomla, look under *System → System Information*; on WordPress, under

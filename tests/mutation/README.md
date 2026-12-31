@@ -11,7 +11,7 @@ answer through. The **score** is the share of mutants that were noticed. Code th
 
 ```bash
 composer mutate                                                            # everything, about one minute on 8 cores
-tests/mutation/run.sh --path=modules/whitelabel/src/SaveGuard.php --min=0   # one class, while you write its tests
+tests/mutation/run.sh --path=modules/whitelabel/src/SaveGuard.php --min=0  # one class, while you write its tests
 tests/mutation/run.sh --id=fdd8f14453b6eb51                                # one mutant again, by the id printed with it
 ```
 
@@ -55,14 +55,14 @@ A change came in without a test that would notice it going wrong.
 not covered whatever the tests do. What they hold is tested through the code that reads them: the hidden panels and their
 keys against YOOtheme's own definition (`ReleaseTest`), every constant of the server on both CMSs, each limit at its edge.
 
-**Survived, 31.** Read one by one on 2026-12-31. No input was found that tells them apart, but for the last two rows:
+**Survived, 31.** Read one by one on 2026-12-31. No input was found that tells them apart, but for the last row:
 
 | Kind | Mutants |
 |---|---|
 | A default nobody can see: `?? ''` → `?? 'PEST Mutator was here!'`, then compared with fixed words, or handed to a check it passes as well | 8 |
-| A cast that changes nothing: the function returns a text for every input that gets there | 9 |
+| A cast that changes nothing: the function returns a text for every input that gets there | 8 |
 | The name of the temporary file: its length and its dots; the rename that follows takes it away | 5 |
-| `&&` → `||`, `false` → `true` or a `return` left out where the next line comes to the same end | 6 |
+| `&&` → `||`, `false` → `true` or a `return` left out where the next line comes to the same end | 7 |
 | `true` → `false` in an array of which only the keys are read, a list sorted right after | 2 |
 | `Settings::flag()`: a switch that is neither yes nor no counts as no. No form and no constant of the README writes one | 1 |
 
