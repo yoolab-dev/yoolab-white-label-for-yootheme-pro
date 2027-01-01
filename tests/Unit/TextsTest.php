@@ -21,6 +21,7 @@ use YOOtheme\Http\Exception;
 
 require_once __DIR__ . '/../Support/FakePlatform.php';
 require_once __DIR__ . '/../Support/JoomlaFakes.php';
+require_once __DIR__ . '/../Support/WordpressFakes.php';
 require_once __DIR__ . '/../Support/YoothemeFakes.php';
 require_once __DIR__ . '/../Support/language-files.php';
 
@@ -68,6 +69,22 @@ it('has every text of ours in every language, with the same placeholders and tag
         expect(trim($text))->not->toBe('', $english)->and(placeholders($text))->toBe(placeholders($english));
     }
 })->with(['pt_BR', 'es_ES', 'de_DE']);
+
+it('prefers the exact region to another one of the same language', function (string $region, string $expected) {
+    // A language of this process alone: the runs of the mutation test use one folder at the same time.
+    $language = 'q' . chr(97 + intdiv(getmypid(), 26) % 26) . chr(97 + getmypid() % 26);
+    $files = [];
+    foreach (['BA', 'BB'] as $known) {
+        $files[] = $file = LANGUAGES . "/{$language}_{$known}.json";
+        file_put_contents($file, json_encode(['One' => "One ({$known})"]));
+    }
+    try {
+        expect(basename((string) Texts::file($language . $region)))->toBe("{$language}_{$expected}.json")
+            ->and((new Texts($language . $region))->get('One'))->toBe("One ({$expected})");
+    } finally {
+        array_map(unlink(...), $files);
+    }
+})->with([['_BB', 'BB'], ['-BB', 'BB'], ['_BA', 'BA'], ['_BC', 'BA'], ['', 'BA']]);
 
 it('stays English when a language file is damaged', function (string $content) {
     // A language of this process alone: the runs of the mutation test use one folder at the same time.
@@ -141,7 +158,6 @@ it('refuses the save in English when nobody knows the language', function () {
 });
 
 it('knows the language of the signed-in user on both CMSs', function () {
-    require_once __DIR__ . '/../Support/WordpressFakes.php'; // here: UpdatesTest, read after this file, declares one of its functions
     $GLOBALS['wp_site'] = ['locale' => 'de_DE'];
     JoomlaSite::open(JoomlaSite::CLIENT, language: new Language('pt-BR'));
     expect((new WordpressPlatform())->locale())->toBe('de_DE')->and((new JoomlaPlatform())->locale())->toBe('pt-BR');
