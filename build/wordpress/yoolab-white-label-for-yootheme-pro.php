@@ -91,16 +91,17 @@ add_action('after_setup_theme', static function (): void {
         });
 
         // Nobody can check what a client saves now, so clients save no theme settings and do not get the API key.
-        // Self-contained: no class of ours can be relied on here. The rules are those of WordpressPlatform.
+        // Self-contained: no class of ours can be relied on here. The rules are those of WordpressPlatform and Settings::hides().
         $stored = get_option('whitelabel', []);
         $stored = is_array($stored) ? $stored : [];
         $hide = defined('WHITELABEL_HIDE_TECHNICAL') ? constant('WHITELABEL_HIDE_TECHNICAL') : $stored['hide_technical'] ?? true;
+        $hide = $hide !== false && !(is_scalar($hide) && in_array(strtolower(trim((string) $hide)), ['0', 'false', 'no', 'off'], true));
         $agency = static function () use ($stored): bool {
             $capability = defined('WHITELABEL_AGENCY_CAP') ? constant('WHITELABEL_AGENCY_CAP') : $stored['agency_capability'] ?? 'manage_options';
 
             return is_string($capability) && current_user_can($capability);
         };
-        $client = static fn(): bool => filter_var($hide, FILTER_VALIDATE_BOOLEAN) && !$agency();
+        $client = static fn(): bool => $hide && !$agency();
         Event::on('config.save', static fn(array $values): array => $client()
             ? throw new \YOOtheme\Http\Exception(503, 'White Label could not check this change, so nothing was saved. Please tell your agency.')
             : $values, 10);

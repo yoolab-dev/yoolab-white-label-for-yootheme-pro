@@ -99,6 +99,17 @@ def settings(values):
         wp("option", "update", "whitelabel", json.dumps(values), "--format=json")
 
 
+def server_switch(value):
+    """WHITELABEL_HIDE_TECHNICAL, in the file where an agency writes it; None takes it out."""
+    if JOOMLA:
+        file = "administrator/defines.php"
+        shell(f"rm -f {file}" if value is None else f"printf '%s' \"<?php define('WHITELABEL_HIDE_TECHNICAL', '{value}');\" >{file}")
+    elif value is not None:
+        wp("config", "set", "WHITELABEL_HIDE_TECHNICAL", value, "--type=constant")
+    elif "WHITELABEL_HIDE_TECHNICAL" in shell("cat wp-config.php"):
+        wp("config", "delete", "WHITELABEL_HIDE_TECHNICAL", "--type=constant")
+
+
 def log_mark():
     """Writes a line of its own into the site's log."""
     line = f"e2e-mark-{secrets.token_hex(8)}"

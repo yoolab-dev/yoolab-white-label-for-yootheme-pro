@@ -137,7 +137,3 @@ it('lets the server lock each field, and names them in one list', function () {
         'brand', 'help_url', 'hide_technical', 'hide_help', 'agency_capability', 'logo', 'icon', 'theme_author', 'theme_uri', 'theme_screenshot',
     ]);
 });
-
-it('reads a switch the way forms, options and constants write it', function (mixed $value, bool $on) {
-    expect(Settings::from(['hide_technical' => $value])->hideTechnical)->toBe($on);
-})->with([[true, true], ['1', true], [1, true], ['on', true], [false, false], ['0', false], [0, false], ['', false], [null, true]]);

@@ -34,7 +34,8 @@ Only the latest release gets security fixes. Update before you report, if you ca
   `manage_options`) and a nonce, and a `pre_update_option` filter refuses changes through
   `options.php` from anyone else; on Joomla, saving the plugin options requires the agency ACL action
   (default `core.admin`).
-  Values are validated (length, `https` URL). `WHITELABEL_*` constants override them.
+  Values are validated (length, `https` URL). `WHITELABEL_*` constants override them. A value of "hide technical panels" that
+  cannot be read hides them.
 - **Faults close the guard:** when the plugin breaks (an interrupted update, an error in its code), the site and the agency
   go on without the brand. Clients keep the values of protected keys, or cannot save until it is repaired, and never get
   the API key. The PHP error log names the fault.

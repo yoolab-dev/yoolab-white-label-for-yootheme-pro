@@ -97,15 +97,16 @@ return new class () implements ServiceProviderInterface {
     }
 
     /**
-     * As in JoomlaPlatform.
+     * As in JoomlaPlatform, and the switch as in Settings::hides(): only a clear no shows clients the panels.
      *
      * @param array<string, mixed> $config
      */
     private static function client(array $config): bool
     {
         $hide = defined('WHITELABEL_HIDE_TECHNICAL') ? constant('WHITELABEL_HIDE_TECHNICAL') : self::params($config)['hide_technical'] ?? true;
+        $hide = $hide !== false && !(is_scalar($hide) && in_array(strtolower(trim((string) $hide)), ['0', 'false', 'no', 'off'], true));
 
-        return filter_var($hide, FILTER_VALIDATE_BOOLEAN) && !self::agency($config);
+        return $hide && !self::agency($config);
     }
 
     /** @param array<string, mixed> $config */

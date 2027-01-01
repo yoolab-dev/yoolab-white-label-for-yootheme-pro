@@ -124,6 +124,9 @@ define('WHITELABEL_THEME_SCREENSHOT', '44');        // attachment ID
 define('WHITELABEL_HIDE_SETTINGS', true);           // WordPress: hide the settings page entirely
 ```
 
+`WHITELABEL_HIDE_TECHNICAL` shows clients the technical panels only for a clear no: `false`, `0`, `'0'`, `'false'`, `'no'` or
+`'off'`. Any other value hides them, so a typing mistake uncovers nothing.
+
 Not renamed, by design:
 - folders, slugs, CSS prefixes and the update endpoint, because renaming them breaks updates;
 - anything on the front end, because YOOtheme prints no "powered by";

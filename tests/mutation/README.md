@@ -36,6 +36,7 @@ raise it when the score has risen by a whole percent.
 |---|---|---|---|---|---|
 | 2026-12-31, first | 964 | 792 | 111 | 61 | 82.16 % |
 | 2026-12-31, with whole results, every lock of the server, limits at their edges, generated files | 970 | 879 | 31 | 60 | 90.62 % |
+| 2027-01-01, the switch of the technical panels hides in doubt | 982 | 892 | 30 | 60 | 90.84 % |
 
 The first round found a defect: a field without a name in a hidden panel kept the panels in sight of clients.
 
@@ -55,7 +56,7 @@ A change came in without a test that would notice it going wrong.
 not covered whatever the tests do. What they hold is tested through the code that reads them: the hidden panels and their
 keys against YOOtheme's own definition (`ReleaseTest`), every constant of the server on both CMSs, each limit at its edge.
 
-**Survived, 31.** Read one by one on 2026-12-31. No input was found that tells them apart, but for the last row:
+**Survived, 30.** Read one by one on 2026-12-31. No input was found that tells them apart:
 
 | Kind | Mutants |
 |---|---|
@@ -64,7 +65,6 @@ keys against YOOtheme's own definition (`ReleaseTest`), every constant of the se
 | The name of the temporary file: its length and its dots; the rename that follows takes it away | 5 |
 | `&&` → `||`, `false` → `true` or a `return` left out where the next line comes to the same end | 7 |
 | `true` → `false` in an array of which only the keys are read, a list sorted right after | 2 |
-| `Settings::flag()`: a switch that is neither yes nor no counts as no. No form and no constant of the README writes one | 1 |
 
 ## Traps
 

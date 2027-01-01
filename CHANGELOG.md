@@ -18,6 +18,12 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ### Fixed
 
+- **Clients could see the technical panels after a typing mistake in `WHITELABEL_HIDE_TECHNICAL`**, the constant in
+  `wp-config.php` or Joomla's `defines.php`. A value the plugin could not read, the word `'sim'` for example, counted as "no":
+  clients saw the panels and the API key and could change those settings, and nothing said so. Now every value but a clear no
+  hides the panels. **To show them to clients, write `false`**; `0`, `'0'`, `'false'`, `'no'` and `'off'` work too. An empty
+  text (`''`) showed them until now and hides them from this version on. The switch in the plugin's own settings always saved a
+  clear yes or no: nothing changes there.
 - **Clients could see the technical panels** when another plugin had added a field without a name to one of them, or when the
   database refused to store the list of protected keys. The API key was kept out of their page and their saves could not change
   the protected settings, as always; the panels are hidden now too.
