@@ -12,9 +12,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 - **Joomla:** the update is no longer offered to a site on Joomla 6.0 or 6.1, lines Joomla no longer maintains; such a site was
   offered it and then refused by the installer.
 - Development: the code is checked against WordPress's and Joomla's own code, on both Joomla lines. `composer mutate` puts some
-  970 small faults into the code, one at a time, and fails when the tests notice fewer than 90 % of them. The browser checks
+  980 small faults into the code, one at a time, and fails when the tests notice fewer than 90 % of them. The browser checks
   run on two more sites on the newest PHP, and use the keyboard and axe-core with and without the plugin. Nothing changes on
   your site.
+- Development: the browsers and the upgrade test can run at the same time, each on its own copy of the lab (`LANE=<n>`).
 
 ### Fixed
 

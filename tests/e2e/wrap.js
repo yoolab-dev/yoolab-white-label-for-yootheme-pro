@@ -15,7 +15,7 @@
 async page => {
   const dropped = [];
   page.e2eWatch = context => context.on('requestfailed', request => {
-    if (request.failure()?.errorText === 'net::ERR_NETWORK_CHANGED' && request.url().startsWith('http://localhost:')) dropped.push(request.url());
+    if (request.failure()?.errorText === 'net::ERR_NETWORK_CHANGED' && /^http:\/\/(localhost|127\.0\.0\.\d+):/.test(request.url())) dropped.push(request.url());
   });
   page.e2eWatch(page.context());
   page.e2eSignIn = async (page, address, user, password) => {

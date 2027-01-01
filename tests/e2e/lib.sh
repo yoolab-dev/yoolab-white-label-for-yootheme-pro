@@ -3,11 +3,12 @@
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 slug=yoolab-white-label-for-yootheme-pro
-lab=whitelabel-hardening-lab
+lab="whitelabel-hardening-lab${LANE:+-copy-$LANE}" # the containers are named after it; LANE: a copy, see lab/compose.sh
+host="$([[ -n "${LANE:-}" ]] && echo "127.0.0.$((LANE + 1))" || echo localhost)"
 # A name that starts with "wordpress" is a WordPress site, any other a Joomla site. The last two run the newest PHP.
 all_sites="wordpress joomla joomla54 wordpress-php86 joomla-php85"
-declare -A base=([wordpress]=http://localhost:8910 [joomla]=http://localhost:8911 [joomla54]=http://localhost:8912
-    [wordpress-php86]=http://localhost:8913 [joomla-php85]=http://localhost:8914)
+declare -A base=([wordpress]="http://$host:8910" [joomla]="http://$host:8911" [joomla54]="http://$host:8912"
+    [wordpress-php86]="http://$host:8913" [joomla-php85]="http://$host:8914")
 declare -A database=([wordpress]=wordpress [joomla]=joomla6 [joomla54]=joomla54 [wordpress-php86]=wordpress86 [joomla-php85]=joomla85)
 failed=0
 passed=0

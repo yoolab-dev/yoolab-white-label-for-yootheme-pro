@@ -4,12 +4,14 @@ import base64
 import html as html_lib
 import http.cookiejar
 import json
+import os
 import re
 import urllib.error
 import urllib.parse
 import urllib.request
 
 PORTS = {"wordpress": 8910, "joomla": 8911, "joomla54": 8912, "wordpress-php86": 8913, "joomla-php85": 8914}  # lab/docker-compose.yml
+HOST = f"http://127.0.0.{int(os.environ['LANE']) + 1}" if os.environ.get("LANE") else "http://localhost"  # a copy of the lab, see lab/compose.sh
 STYLE = 0  # id of the YOOtheme template style on Joomla, set by the test
 
 

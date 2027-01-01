@@ -184,4 +184,4 @@ def prepare_client():
 
 
 Session = yt.JoomlaSession if JOOMLA else yt.Session
-Session.BASE = f"http://localhost:{yt.PORTS[TARGET]}"
+Session.BASE = f"{yt.HOST}:{yt.PORTS[TARGET]}"

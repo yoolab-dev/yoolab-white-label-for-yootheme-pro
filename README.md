@@ -162,7 +162,7 @@ tests/e2e/upgrade.sh    # refused below the minimums, then over the last release
   maintains through `bin/joomla-source.sh`, one run per line. Only YOOtheme's signatures are written by hand (`stubs/`).
 - **A deprecation or a notice fails the unit tests**, on every PHP; CI also runs them on the newest one.
 - **Mutation testing:** `composer mutate` changes the core, the two classes that decide who is a client, and the update notice
-  one detail at a time, and runs the unit tests against each of some 970 changes. A run below the minimum in
+  one detail at a time, and runs the unit tests against each of some 980 changes. A run below the minimum in
   `tests/mutation/settings` fails: a change came without a test that would notice it going wrong. How to read it, and which
   changes are known to stay: [`tests/mutation/README.md`](tests/mutation/README.md). It runs before every push of plugin
   code, and in CI in its own job.
@@ -174,6 +174,11 @@ The lab (`tests/e2e/lab/`) is WordPress on port 8910, Joomla 6 on 8911 and Jooml
 more on the newest PHP: WordPress on 8913 (PHP 8.6) and Joomla 6 on 8914 (PHP 8.5). Those two report deprecations and notices;
 the official images hide them. It reads YOOtheme Pro from `../yootheme/yootheme_{wp,j}_<version>.zip` (not included; pick another
 version with `YOOTHEME_VERSION`). Remove it with `tests/e2e/lab/compose.sh down -v`.
+
+**Several suites at the same time.** `LANE=<1 to 9>` before any of these commands uses a copy of the whole lab, with its own
+containers, databases and address: `LANE=2` is on `127.0.0.3`, same ports. So each browser and the upgrade test can have one.
+Build once before they start (`bin/build.sh all 0.0.0-dev`) and give them `BUILT=1 VERSION=0.0.0-dev`, because they share
+`dist/`. `LANE=2 tests/e2e/lab/compose.sh down -v` removes a copy.
 
 `tests/e2e/run.sh [all|wordpress|joomla|joomla54|wordpress-php86|joomla-php85]` does the following on each site:
 1. builds and installs the plugin;
@@ -188,9 +193,9 @@ version with `YOOTHEME_VERSION`). Remove it with `tests/e2e/lab/compose.sh down 
    the test user and images, and removes the plugin;
 4. fails when PHP reported anything about the plugin meanwhile.
 
-`BROWSER=firefox` or `webkit` needs a `PLAYWRIGHT_CLI` that drives it. The sites run at the same time. The child theme is installed and activated on a **throwaway
-WordPress** (`tests/e2e/throwaway/`, port 8915), started for the run and removed with its volumes. A
-script that returns no results at all (a stalled browser) is run once more and logged as `RETRY`;
+`BROWSER=firefox` or `webkit` needs a `PLAYWRIGHT_CLI` that drives it. The sites run at the same time. The child theme is
+installed and activated on a **WordPress of its own** (port 8915), because that switches a site's theme; the run empties it
+first. A script that returns no results at all (a stalled browser) is run once more and logged as `RETRY`;
 assertion failures are never retried. When Chrome lost files of the lab because the machine's network changed
 (any container that starts or stops does that), the site's run is void and starts again, three times at most.
 

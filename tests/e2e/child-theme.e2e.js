@@ -1,5 +1,5 @@
 // WordPress child theme (0.3.0): settings and the zip download only. Installing and
-// activating the theme runs on the throwaway WordPress (child-throwaway.e2e.js).
+// activating the theme runs on a WordPress of its own (child-throwaway.e2e.js).
 // Placeholders filled by run.sh: SCREENSHOT_ID, DOWNLOAD_PATH, SLUG_VALUE.
 async page => {
   const base = 'WP_BASE';

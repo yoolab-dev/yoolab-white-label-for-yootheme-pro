@@ -11,6 +11,8 @@
 # Usage: [BROWSER=chrome|firefox|webkit] tests/e2e/run.sh [all|"<site> <site>..."]   (several sites: at the same time; the output comes site by site)
 #   Sites: wordpress joomla joomla54 wordpress-php86 joomla-php85 (all: these five)
 #   PLAYWRIGHT_CLI must drive that browser; for Firefox and WebKit "gate.sh record" sets it.
+#   LANE=<n>: on a copy of the lab (lab/compose.sh), so that several browsers can run at the same time.
+#   BUILT=1: dist/ holds the build already; needed then, because they share it.
 #   FAULTS=0 leaves faults.py out. upgrade.sh runs on its own.
 set -euo pipefail
 # shellcheck source=tests/e2e/lib.sh
@@ -24,8 +26,8 @@ if [[ "$browser" != chrome && -z "${PLAYWRIGHT_CLI:-}" ]]; then
     exit 2
 fi
 # Once, before the sites start: they share dist/.
-[[ -n "${E2E_BUILT:-}" ]] || "$root/bin/build.sh" all 0.0.0-dev >/dev/null
-export E2E_BUILT=1
+[[ -n "${BUILT:-}" ]] || "$root/bin/build.sh" all 0.0.0-dev >/dev/null
+export BUILT=1
 if [[ "$sites" == *" "* ]]; then
     # shellcheck disable=SC2086 # one word per site
     side_by_side "$here/run.sh" $sites
@@ -46,10 +48,10 @@ if [[ -z "${E2E_TRY:-}" ]]; then
     exit "$failed"
 fi
 cli="${PLAYWRIGHT_CLI:-playwright-cli}"
-session="whitelabel-e2e-$target"
+session="whitelabel-e2e${LANE:+-$LANE}-$target"
 wp_base="${base[$target]}"
 j_base="${base[$target]}"
-tw_base=http://localhost:8915
+tw_base="http://$host:8915" # the WordPress where the child theme is activated (lab/docker-compose.yml, wordpress-child)
 platform="$(cms "$target")"
 brand="Acme E2E"
 work="$(mktemp -d)"
@@ -74,12 +76,8 @@ wp_fixture() {
     docker exec "$wp_cid" rm -f /var/www/html/whitelabel-fixtures.php
 }
 
-# --- Throwaway WordPress (child-theme activation; it switches the theme)
-YOOTHEME_ZIPS="$(compose zips)"
-export YOOTHEME_ZIPS
-tw=(docker compose -f "$root/tests/e2e/throwaway/docker-compose.yml")
-tw_up=0
-twp() { "${tw[@]}" --profile tools run --rm -T wp-cli wp "$@" 2>/dev/null; }
+# --- The WordPress where the child theme is activated
+twp() { wp_on wordpress-child "$@"; }
 child=acme-e2e # the folder of the child theme
 
 # --- Joomla helpers (CLI and plain PHP inside the joomla container)
@@ -95,7 +93,6 @@ j_user=whitelabel_e2e_client
 
 # shellcheck disable=SC2329 # invoked by the EXIT trap below
 cleanup() {
-    if [[ "$tw_up" -eq 1 ]]; then "${tw[@]}" down -v --remove-orphans >/dev/null 2>&1 || true; fi
     rm -rf "$work"
     rm -f "$root/.playwright/$session.zip"
     (cd "$root" && "$cli" -s="$session" close >/dev/null 2>&1 || true)
@@ -278,22 +275,20 @@ if [[ "$platform" == wordpress ]]; then
             "$(cmp -s "$work/shot.png" "$root/tests/e2e/assets/whitelabel-e2e-screenshot.png" && echo same || echo different)"
 
     fi
-    if [[ -f "$child_zip" && "$target" == wordpress ]]; then # once: the activation is WordPress's and YOOtheme's code, and the site has one port
+    if [[ -f "$child_zip" && "$target" == wordpress ]]; then # once: the activation is WordPress's and YOOtheme's code, and there is one such site
         echo "== WordPress: child theme (activation on a throwaway WordPress)"
-        tw_up=1
-        "${tw[@]}" up -d --wait db wordpress >/dev/null 2>&1
-        tw_cid="$("${tw[@]}" ps -q wordpress)"
-        for _ in $(seq 60); do
-            [[ "$(curl -s -o /dev/null -w '%{http_code}' "$tw_base/wp-admin/install.php")" == 200 ]] && break
-            sleep 2
-        done
+        tw_cid="$(container wordpress-child)"
+        # A new WordPress each time: nothing of an earlier run stays.
+        compose exec -T db mariadb -uroot -plab-local -e 'DROP DATABASE IF EXISTS wordpress_child; CREATE DATABASE wordpress_child'
+        docker exec "$tw_cid" rm -rf "$wp_plugin_dir" "/var/www/html/wp-content/themes/$child" /var/www/html/wp-content/uploads
         twp core install --url="$tw_base" --title=Throwaway --admin_user=admin \
             --admin_password=throwaway-local-123 --admin_email=admin@example.invalid --skip-email >/dev/null
-        twp theme install /pkg/yootheme_wp.zip --activate >/dev/null
+        twp theme install /pkg/yootheme_wp.zip --force --activate >/dev/null
         twp eval 'set_theme_mod("config", wp_json_encode(["whitelabel_e2e_parent" => "E2E-PARENT"]));' >/dev/null
         docker cp "$root/dist/wordpress/$slug" "$tw_cid":"$wp_plugin_dir"
         docker cp "$child_zip" "$tw_cid":/var/www/html/child.zip
         docker exec "$tw_cid" chown -R 33:33 "$wp_plugin_dir" /var/www/html/child.zip
+        docker exec "$tw_cid" apache2ctl graceful 2>/dev/null # forgets the PHP files of an earlier run
         twp plugin activate "$slug" >/dev/null
         twp option update whitelabel "{\"brand\":\"${brand}\"}" --format=json >/dev/null
         twp theme install /var/www/html/child.zip >/dev/null
@@ -308,8 +303,6 @@ if [[ "$platform" == wordpress ]]; then
         expect_state "throwaway: front page renders with YOOtheme's assets" "200|yes" \
             "$front|$(grep -q 'wp-content/themes/yootheme/' "$work/front.html" && echo yes || echo no)"
         run child-throwaway.e2e.js wordpress-child-throwaway -e "s#BRAND_VALUE#${brand}#g" -e "s#SLUG_VALUE#${child}#g"
-        "${tw[@]}" down -v --remove-orphans >/dev/null 2>&1
-        tw_up=0
     fi
     if [[ ! -f "$child_zip" ]]; then
         result "child zip: downloaded" fail "no zip at $child_zip"

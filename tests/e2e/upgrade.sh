@@ -102,7 +102,7 @@ for site in $sites; do
     switch "$site" on
     sleep 3
     check "$site $from installed" [ "$(installed "$site")" = "$from active" ]
-    python3 "$here/works.py" "$site" prepare
+    python3 "$here/works.py" "$site" settings
     saved="$(setting "$site")"
     check "$site $from does its work" works "$site"
 

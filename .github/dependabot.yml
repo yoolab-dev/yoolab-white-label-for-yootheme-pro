@@ -15,9 +15,7 @@ updates:
   # Images of the local test lab and of the mutation run (pinned by digest), all in one PR per kind of file.
   # A tag keeps its ending, so each site stays on its PHP (-php8.4-apache, -php8.6-apache): a newer PHP is a change by hand.
   - package-ecosystem: docker-compose
-    directories:
-      - /tests/e2e/lab
-      - /tests/e2e/throwaway
+    directory: /tests/e2e/lab
     schedule:
       interval: weekly
     groups:
