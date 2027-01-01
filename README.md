@@ -149,7 +149,7 @@ Not renamed, by design:
 composer install && npm ci  # npm: axe-core for the browser checks, nothing of it is shipped
 composer check          # Pint, PHPStan level 10 on both Joomla lines, Pest unit tests
 composer mutate         # do the unit tests notice a wrong core? About half a minute, see below
-bin/build.sh all 0.6.0  # dist/: both zips, their update files and SBOMs, SHA256SUMS; attach all of it to
+bin/build.sh all 0.6.1  # dist/: both zips, their update files and SBOMs, SHA256SUMS; attach all of it to
                         # EVERY release (release.yml does); same commit, same bytes
 bin/audit <dir>         # check an unpacked YOOtheme release before supporting it (exit 1 = drift)
 tests/e2e/lab/setup.sh  # start the test sites (Docker) and install YOOtheme Pro on them
