@@ -1,46 +1,66 @@
 #!/usr/bin/env bash
-# Browser checks on White Label's own lab (tests/e2e/lab: WordPress, Joomla 6 and Joomla 5.4 with
-# YOOtheme Pro). Start it once with tests/e2e/lab/setup.sh.
+# Browser checks on White Label's own lab (tests/e2e/lab): WordPress and Joomla 6 and 5.4 with YOOtheme Pro, and two of them
+# once more on the newest PHP. Start it once with tests/e2e/lab/setup.sh.
 # Builds the plugin, installs and enables it, runs the checks, then leaves the site as found: theme
 # config (and on Joomla the update-site key) restored from a backup, test client and test images
-# deleted, plugin disabled and removed. Uses its own headless playwright-cli session per target and
-# closes only that one, so different targets can run at the same time.
+# deleted, plugin disabled and removed. Uses its own headless playwright-cli session per site and
+# closes only that one, so the sites can be tested at the same time. PHP must report nothing about the plugin
+# meanwhile; on the two sites with the newest PHP that includes deprecations and notices.
+# In Chrome also what does not depend on the browser: requests past it, and the plugin's own faults (faults.py).
 #
-# Usage: tests/e2e/run.sh [wordpress|joomla|joomla54|all]   (default: all, one after the other)
-#   PLAYWRIGHT_CLI: another browser program with the same commands, for Firefox and WebKit.
-#   faults.py (faults, and requests past the browser) and upgrade.sh run on their own.
+# Usage: [BROWSER=chrome|firefox|webkit] tests/e2e/run.sh [all|"<site> <site>..."]   (several sites: at the same time; the output comes site by site)
+#   Sites: wordpress joomla joomla54 wordpress-php86 joomla-php85 (all: these five)
+#   PLAYWRIGHT_CLI must drive that browser; for Firefox and WebKit "gate.sh record" sets it.
+#   LANE=<n>: on a copy of the lab (lab/compose.sh), so that several browsers can run at the same time.
+#   BUILT=1: dist/ holds the build already; needed then, because they share it.
+#   FAULTS=0 leaves faults.py out. upgrade.sh runs on its own.
 set -euo pipefail
-
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-target="${1:-all}"
-if [[ ! "$target" =~ ^(wordpress|joomla|joomla54|all)$ ]]; then
-    echo "e2e: unknown target '$target' (wordpress|joomla|joomla54|all)" >&2
+# shellcheck source=tests/e2e/lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+sites="${1:-all}"
+[[ "$sites" != all ]] || sites="$all_sites"
+for site in $sites; do [[ -n "${base[$site]:-}" ]] || { echo "e2e: unknown site '$site' ($all_sites)" >&2; exit 2; }; done
+browser="${BROWSER:-chrome}"
+if [[ "$browser" != chrome && -z "${PLAYWRIGHT_CLI:-}" ]]; then
+    echo "e2e: BROWSER=$browser needs PLAYWRIGHT_CLI, or this would test Chrome again" >&2
     exit 2
 fi
-if [[ "$target" == all ]]; then
-    status=0
-    for t in wordpress joomla joomla54; do "${BASH_SOURCE[0]}" "$t" || status=1; done
-    exit "$status"
+# Once, before the sites start: they share dist/.
+[[ -n "${BUILT:-}" ]] || "$root/bin/build.sh" all 0.0.0-dev >/dev/null
+export BUILT=1
+if [[ "$sites" == *" "* ]]; then
+    # shellcheck disable=SC2086 # one word per site
+    side_by_side "$here/run.sh" $sites
+    exit
+fi
+target="$sites"
+if [[ -z "${E2E_TRY:-}" ]]; then
+    runs "$target"
+    for try in 1 2 3; do # again from the start when Chrome lost files of the lab to a change in this machine's network (75, see wrap.js)
+        status=0
+        E2E_TRY=$try "$here/run.sh" "$target" || status=$?
+        [[ $status == 75 && $try != 3 ]] || break
+        echo "$target: run again"
+    done
+    [[ $status != 75 ]] || echo "FAIL $target: void three times, too many containers start and stop on this machine"
+    [[ $status == 0 ]] || failed=1
+    if [[ "$browser" == chrome && "${FAULTS:-1}" != 0 ]]; then python3 "$here/faults.py" "$target" || failed=1; fi
+    exit "$failed"
 fi
 cli="${PLAYWRIGHT_CLI:-playwright-cli}"
-session="whitelabel-e2e-$target"
-compose=("$root/tests/e2e/lab/compose.sh")
-wp_base=http://localhost:8910
-tw_base=http://localhost:8915
-j_base=http://localhost:8911
-platform="$target"
-if [[ "$target" == joomla54 ]]; then
-    j_base=http://localhost:8912
-    platform=joomla
-fi
+session="whitelabel-e2e${LANE:+-$LANE}-$target"
+wp_base="${base[$target]}"
+j_base="${base[$target]}"
+tw_base="http://$host:8915" # the WordPress where the child theme is activated (lab/docker-compose.yml, wordpress-child)
+platform="$(cms "$target")"
 brand="Acme E2E"
 work="$(mktemp -d)"
-failed=0
 started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
+site="$target" # for wp()
 container() {
     local cid
-    cid="$("${compose[@]}" ps -q "$1")"
+    cid="$(compose ps -q "$1")"
     if [[ -z "$cid" ]]; then
         echo "e2e: lab service $1 is not running (start it with tests/e2e/lab/setup.sh)" >&2
         exit 2
@@ -48,23 +68,17 @@ container() {
     echo "$cid"
 }
 
-# --- WordPress helpers (wp-cli shares /var/www/html with the wordpress container)
-wp_slug=yoolab-white-label-for-yootheme-pro
-wp_plugin_dir=/var/www/html/wp-content/plugins/$wp_slug
-wp() { "${compose[@]}" run --rm -T wp-cli wp "$@" 2>/dev/null; }
+# --- WordPress helpers (the site's wp-cli shares /var/www/html with it)
+wp_plugin_dir=/var/www/html/wp-content/plugins/$slug
 wp_fixture() {
     docker cp "$root/tests/e2e/fixtures.php" "$wp_cid":/var/www/html/whitelabel-fixtures.php
     wp eval-file /var/www/html/whitelabel-fixtures.php "$1" | tail -1
     docker exec "$wp_cid" rm -f /var/www/html/whitelabel-fixtures.php
 }
 
-# --- Throwaway WordPress (child-theme activation; it switches the theme)
-YOOTHEME_ZIPS="$("$root/tests/e2e/lab/compose.sh" zips)"
-export YOOTHEME_ZIPS
-tw=(docker compose -f "$root/tests/e2e/throwaway/docker-compose.yml")
-tw_up=0
-twp() { "${tw[@]}" --profile tools run --rm -T wp-cli wp "$@" 2>/dev/null; }
-slug="acme-e2e"
+# --- The WordPress where the child theme is activated
+twp() { wp_on wordpress-child "$@"; }
+child=acme-e2e # the folder of the child theme
 
 # --- Joomla helpers (CLI and plain PHP inside the joomla container)
 joomla_cli() { docker exec -u www-data "$j_cid" php /var/www/html/cli/joomla.php "$@" -n 2>/dev/null; }
@@ -79,13 +93,12 @@ j_user=whitelabel_e2e_client
 
 # shellcheck disable=SC2329 # invoked by the EXIT trap below
 cleanup() {
-    if [[ "$tw_up" -eq 1 ]]; then "${tw[@]}" down -v --remove-orphans >/dev/null 2>&1 || true; fi
     rm -rf "$work"
     rm -f "$root/.playwright/$session.zip"
     (cd "$root" && "$cli" -s="$session" close >/dev/null 2>&1 || true)
     if [[ -n "${wp_cid:-}" ]]; then
         wp_fixture cleanup >/dev/null || true
-        wp plugin deactivate "$wp_slug" >/dev/null || true
+        wp plugin deactivate "$slug" >/dev/null || true
         docker exec "$wp_cid" rm -rf "$wp_plugin_dir" || true
     fi
     if [[ -n "${j_cid:-}" ]]; then
@@ -110,12 +123,16 @@ run() {
     local file="$1" label="$2"
     shift 2
     local code="$work/$label.js"
-    sed "$@" -e "s#JOOMLA_BASE#${j_base}#g" -e "s#WP_BASE#${wp_base}#g" -e "s#TW_BASE#${tw_base}#g" -e "s#PLATFORM#${platform}#g" "$root/tests/e2e/$file" >"$code"
+    sed -e "/^TEST\$/{r $here/$file" -e 'd}' "$here/wrap.js" | sed "$@" -e "s#JOOMLA_BASE#${j_base}#g" -e "s#WP_BASE#${wp_base}#g" -e "s#TW_BASE#${tw_base}#g" -e "s#PLATFORM#${platform}#g" >"$code"
     local attempt status
     for attempt in 1 2; do
         # A dialog left open by the previous script (beforeunload) blocks every command; dismiss it.
         "$cli" -s="$session" dialog-accept >/dev/null 2>&1 || true
-        "$cli" -s="$session" --raw run-code --filename="$code" >"$work/out" || true
+        "$cli" -s="$session" --raw run-code --filename="$code" >"$work/out" 2>"$work/err" || true
+        if grep -qE 'NETWORK CHANGED: Chrome dropped [0-9]+' "$work/out" "$work/err"; then # with the number: the output may repeat the code too
+            echo "$target $label: void. $(grep -hoE 'Chrome dropped [0-9]+ [^"]*' "$work/out" "$work/err" | sort -u | cut -c1-200)"
+            exit 75
+        fi
         status=0
         # shellcheck disable=SC2016 # the ${...} below is JavaScript, not shell
         node -e '
@@ -124,13 +141,17 @@ run() {
       try { results = JSON.parse(raw); if (typeof results === "string") results = JSON.parse(results); }
       catch { console.error("e2e: unexpected output:\n" + raw.slice(0, 1500)); process.exit(2); }
       let failed = 0;
+      // a11y.e2e.js also returns what is wrong without the plugin (told, not counted) and what its second run needs.
+      for (const { note } of results) if (note) console.log(`note  ${note}`);
+      for (const { seen } of results) if (seen) require("fs").writeFileSync(process.argv[3], JSON.stringify(seen));
+      results = results.filter(r => r.name);
       for (const r of results) {
         if (!r.pass) failed++;
         console.log(`${r.pass ? "PASS" : "FAIL"}  ${r.name}${r.detail ? "  (" + r.detail + ")" : ""}`);
       }
       console.log(`${results.length - failed}/${results.length} passed (${process.argv[2]})\n`);
       process.exit(failed ? 1 : 0);
-    ' "$work/out" "$label" || status=$?
+    ' "$work/out" "$label" "$work/seen" || status=$?
         # Exit 2 = no results at all (the browser stalled, e.g. a customizer that never
         # loaded): run the script once more, visibly. Assertion failures (exit 1) are final.
         if [[ "$status" -eq 2 && "$attempt" -eq 1 ]]; then
@@ -140,6 +161,14 @@ run() {
         if [[ "$status" -ne 0 ]]; then failed=1; fi
         break
     done
+}
+
+# a11y <on|off> <user> <password> <sed-expr...>: the keyboard and axe-core (a11y.e2e.js), with the plugin on first, then with it off.
+a11y() {
+    local mode="$1" user="$2" password="$3"
+    shift 3
+    run a11y.e2e.js "$platform-a11y-$mode" -e "/^SEEN\$/{r $work/seen" -e 'd}' -e "s#RUN_MODE#$mode#g" -e "s#WANTED_BROWSER#$browser#g" \
+        -e "s#BRAND_VALUE#${brand}#g" -e "s#CLIENT_USER#$user#" -e "s#CLIENT_PASSWORD#$password#" "$@"
 }
 
 # expect_state <label> <want> <got>
@@ -162,20 +191,22 @@ log_checks() {
     fi
 }
 
+[[ -f "$root/node_modules/axe-core/axe.min.js" ]] || { echo "e2e: axe-core is missing, run: npm ci" >&2; exit 2; }
+echo null >"$work/seen"
 mkdir -p "$root/.playwright"
 cd "$root"
+since="$(log_mark "$target")"
 "$cli" -s="$session" open about:blank >/dev/null
 
-if [[ "$target" == wordpress ]]; then
-    wp_cid="$(container wordpress)"
+if [[ "$platform" == wordpress ]]; then
+    wp_cid="$(container "$target")"
     echo "== WordPress: build and install"
-    "$root/bin/build.sh" wordpress 0.0.0-dev >/dev/null
     docker exec "$wp_cid" rm -rf "$wp_plugin_dir"
-    docker cp "$root/dist/wordpress/$wp_slug" "$wp_cid":"$wp_plugin_dir"
+    docker cp "$root/dist/wordpress/$slug" "$wp_cid":"$wp_plugin_dir"
     docker cp "$root/tests/e2e/thirdparty" "$wp_cid":"$wp_plugin_dir/modules/e2e-thirdparty"
     docker exec "$wp_cid" chown -R 33:33 "$wp_plugin_dir"
-    wp plugin activate "$wp_slug" | tail -1
-    if [[ "$(wp plugin get "$wp_slug" --field=status | tail -1)" != active ]]; then
+    wp plugin activate "$slug" | tail -1
+    if [[ "$(wp plugin get "$slug" --field=status | tail -1)" != active ]]; then
         echo "e2e: plugin did not activate" >&2
         exit 2
     fi
@@ -224,72 +255,75 @@ if [[ "$target" == wordpress ]]; then
     fi
     run images.e2e.js wordpress-images -e "s#BRAND_VALUE#${brand}#g" -e "s#LOGO_ID#${logo_id}#g" -e "s#ICON_ID#${icon_id}#g"
 
+    echo "== WordPress: keyboard and assistive technology"
+    a11y on "$user" "$pass"
+
     echo "== WordPress: child theme (download)"
     shot_id="$(json_field "$media" screenshot)"
     # Below the current directory: Firefox and WebKit run in a container that sees nothing else.
     child_zip="$root/.playwright/$session.zip"
     rm -f "$child_zip"
-    run child-theme.e2e.js wordpress-child-theme -e "s#SCREENSHOT_ID#${shot_id}#g" -e "s#DOWNLOAD_PATH#${child_zip}#g" -e "s#SLUG_VALUE#${slug}#g"
+    run child-theme.e2e.js wordpress-child-theme -e "s#SCREENSHOT_ID#${shot_id}#g" -e "s#DOWNLOAD_PATH#${child_zip}#g" -e "s#SLUG_VALUE#${child}#g"
     if [[ -f "$child_zip" ]]; then
-        style="$(unzip -p "$child_zip" "$slug/style.css")"
+        style="$(unzip -p "$child_zip" "$child/style.css")"
         expect_state "child zip: files inside the theme folder" \
-            "$slug/functions.php $slug/screenshot.png $slug/style.css" "$(unzip -Z1 "$child_zip" | sort | tr '\n' ' ' | sed 's/ $//')"
+            "$child/functions.php $child/screenshot.png $child/style.css" "$(unzip -Z1 "$child_zip" | sort | tr '\n' ' ' | sed 's/ $//')"
         expect_state "child zip: style.css names the brand, the parent and the author" "yes" \
             "$(grep -q "Theme Name: ${brand}$" <<<"$style" && grep -q '^ \* Template: yootheme$' <<<"$style" && grep -q '^ \* Author: Acme E2E GmbH$' <<<"$style" && echo yes || echo no)"
-        unzip -p "$child_zip" "$slug/screenshot.png" >"$work/shot.png"
+        unzip -p "$child_zip" "$child/screenshot.png" >"$work/shot.png"
         expect_state "child zip: screenshot is the chosen image" "same" \
             "$(cmp -s "$work/shot.png" "$root/tests/e2e/assets/whitelabel-e2e-screenshot.png" && echo same || echo different)"
 
+    fi
+    if [[ -f "$child_zip" && "$target" == wordpress ]]; then # once: the activation is WordPress's and YOOtheme's code, and there is one such site
         echo "== WordPress: child theme (activation on a throwaway WordPress)"
-        tw_up=1
-        "${tw[@]}" up -d --wait db wordpress >/dev/null 2>&1
-        tw_cid="$("${tw[@]}" ps -q wordpress)"
-        for _ in $(seq 60); do
-            [[ "$(curl -s -o /dev/null -w '%{http_code}' "$tw_base/wp-admin/install.php")" == 200 ]] && break
-            sleep 2
-        done
+        tw_cid="$(container wordpress-child)"
+        # A new WordPress each time: nothing of an earlier run stays.
+        compose exec -T db mariadb -uroot -plab-local -e 'DROP DATABASE IF EXISTS wordpress_child; CREATE DATABASE wordpress_child'
+        docker exec "$tw_cid" rm -rf "$wp_plugin_dir" "/var/www/html/wp-content/themes/$child" /var/www/html/wp-content/uploads
         twp core install --url="$tw_base" --title=Throwaway --admin_user=admin \
             --admin_password=throwaway-local-123 --admin_email=admin@example.invalid --skip-email >/dev/null
-        twp theme install /pkg/yootheme_wp.zip --activate >/dev/null
+        twp theme install /pkg/yootheme_wp.zip --force --activate >/dev/null
         twp eval 'set_theme_mod("config", wp_json_encode(["whitelabel_e2e_parent" => "E2E-PARENT"]));' >/dev/null
-        docker cp "$root/dist/wordpress/$wp_slug" "$tw_cid":"$wp_plugin_dir"
+        docker cp "$root/dist/wordpress/$slug" "$tw_cid":"$wp_plugin_dir"
         docker cp "$child_zip" "$tw_cid":/var/www/html/child.zip
         docker exec "$tw_cid" chown -R 33:33 "$wp_plugin_dir" /var/www/html/child.zip
-        twp plugin activate "$wp_slug" >/dev/null
+        docker exec "$tw_cid" apache2ctl graceful 2>/dev/null # forgets the PHP files of an earlier run
+        twp plugin activate "$slug" >/dev/null
         twp option update whitelabel "{\"brand\":\"${brand}\"}" --format=json >/dev/null
         twp theme install /var/www/html/child.zip >/dev/null
         docker exec "$tw_cid" rm -f /var/www/html/child.zip
-        twp theme activate "$slug" >/dev/null
+        twp theme activate "$child" >/dev/null
         # after_switch_theme fires on the next request: YOOtheme then copies the parent's theme mods.
         front="$(curl -s -o "$work/front.html" -w '%{http_code}' "$tw_base/")"
         tw_state="$(twp eval 'echo wp_json_encode(["stylesheet" => get_stylesheet(), "template" => get_template(), "name" => wp_get_theme()->get("Name"), "config" => json_decode((string) get_theme_mod("config", "{}"), true)["whitelabel_e2e_parent"] ?? null]);' | tail -1)"
-        expect_state "throwaway: child theme active on YOOtheme" "$slug|yootheme|$brand" \
+        expect_state "throwaway: child theme active on YOOtheme" "$child|yootheme|$brand" \
             "$(json_field "$tw_state" stylesheet)|$(json_field "$tw_state" template)|$(json_field "$tw_state" name)"
         expect_state "throwaway: YOOtheme copied the theme settings to the child" "E2E-PARENT" "$(json_field "$tw_state" config)"
         expect_state "throwaway: front page renders with YOOtheme's assets" "200|yes" \
             "$front|$(grep -q 'wp-content/themes/yootheme/' "$work/front.html" && echo yes || echo no)"
-        run child-throwaway.e2e.js wordpress-child-throwaway -e "s#BRAND_VALUE#${brand}#g" -e "s#SLUG_VALUE#${slug}#g"
-        "${tw[@]}" down -v --remove-orphans >/dev/null 2>&1
-        tw_up=0
-    else
+        run child-throwaway.e2e.js wordpress-child-throwaway -e "s#BRAND_VALUE#${brand}#g" -e "s#SLUG_VALUE#${child}#g"
+    fi
+    if [[ ! -f "$child_zip" ]]; then
         result "child zip: downloaded" fail "no zip at $child_zip"
     fi
 
     echo "== WordPress: plugin off"
-    # wp-cli runs in a throwaway container and can fail transiently; verify, retry once, else abort.
+    # Verify, retry once, else abort.
     for _ in 1 2; do
-        wp plugin deactivate "$wp_slug" >/dev/null || true
-        [[ "$(wp plugin get "$wp_slug" --field=status | tail -1)" == inactive ]] && break
+        wp plugin deactivate "$slug" >/dev/null || true
+        [[ "$(wp plugin get "$slug" --field=status | tail -1)" == inactive ]] && break
     done
-    if [[ "$(wp plugin get "$wp_slug" --field=status | tail -1)" != inactive ]]; then
+    if [[ "$(wp plugin get "$slug" --field=status | tail -1)" != inactive ]]; then
         echo "e2e: plugin did not deactivate" >&2
         exit 2
     fi
     run inactive.e2e.js wordpress-inactive
+    a11y off "$user" "$pass"
 
     echo "== WordPress: uninstall"
     before="$(wp_fixture leftovers)"
-    wp plugin uninstall "$wp_slug" --deactivate >/dev/null
+    wp plugin uninstall "$slug" --deactivate >/dev/null
     left="$(wp_fixture leftovers)"
     expect_state "uninstall: option and generated files removed" "false|false" "$(json_field "$left" option)|$(json_field "$left" dir)"
     # Only our key leaves YOOtheme's shared storage; every other entry stays.
@@ -301,12 +335,7 @@ fi
 if [[ "$platform" == joomla ]]; then
     j_cid="$(container "$target")"
     echo "== Joomla: build and install"
-    # Two Joomla targets may run at the same time and share dist/.
-    (
-        flock 9
-        "$root/bin/build.sh" joomla 0.0.0-dev >/dev/null
-        docker cp "$root/dist/$wp_slug-joomla-0.0.0-dev.zip" "$j_cid":/tmp/whitelabel-joomla.zip
-    ) 9>"$root/.playwright/build.lock"
+    docker cp "$root/dist/$slug-joomla-0.0.0-dev.zip" "$j_cid":/tmp/whitelabel-joomla.zip
     joomla_cli extension:install --path=/tmp/whitelabel-joomla.zip | grep -o 'Extension installed successfully' || { echo "e2e: Joomla install failed" >&2; exit 2; }
     docker exec "$j_cid" rm -f /tmp/whitelabel-joomla.zip
     docker cp "$root/tests/e2e/thirdparty" "$j_cid":/var/www/html/plugins/system/whitelabel/modules/e2e-thirdparty
@@ -354,6 +383,7 @@ if [[ "$platform" == joomla ]]; then
     docker exec "$j_cid" chown -R www-data:www-data /var/www/html/images/whitelabel-e2e
     joomla_fixture quickicon_on >/dev/null
     run joomla-images.e2e.js joomla-images -e "s#BRAND_VALUE#${brand}#g" -e "s#THEME_ID#${theme_id}#g" -e "s#EXTENSION_ID#${ext_id}#g"
+    a11y on "$j_user" "$j_pass" -e "s#THEME_ID#${theme_id}#g" -e "s#EXTENSION_ID#${ext_id}#g"
     joomla_fixture quickicon_off >/dev/null
     echo
 
@@ -376,6 +406,9 @@ if [[ "$platform" == joomla ]]; then
     echo "== Joomla: plugin off"
     joomla_fixture disable >/dev/null # the Joomla 5.4 CLI has no extension:disable
     run joomla-inactive.e2e.js joomla-inactive
+    joomla_fixture quickicon_on >/dev/null
+    a11y off "$j_user" "$j_pass" -e "s#THEME_ID#${theme_id}#g" -e "s#EXTENSION_ID#${ext_id}#g"
+    joomla_fixture quickicon_off >/dev/null
 
     echo "== Joomla: uninstall"
     before="$(joomla_fixture storage)"
@@ -391,4 +424,5 @@ if [[ "$platform" == joomla ]]; then
     echo
 fi
 
+silent "$target" "in the browser" "$since"
 exit "$failed"

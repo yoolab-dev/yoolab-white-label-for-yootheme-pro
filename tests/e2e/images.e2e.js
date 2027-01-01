@@ -14,10 +14,7 @@ async page => {
   }, [selector, which]);
 
   await page.context().clearCookies();
-  await page.goto(`${base}/wp-login.php`);
-  await page.fill('#user_login', 'admin');
-  await page.fill('#user_pass', 'yootheme-local-123');
-  await Promise.all([page.waitForNavigation(), page.click('#wp-submit')]);
+  await page.e2eSignIn(page, `${base}/wp-login.php`, 'admin', 'yootheme-local-123');
 
   const settings = `${base}/wp-admin/options-general.php?page=whitelabel`;
   await page.goto(settings);
@@ -26,7 +23,7 @@ async page => {
   await page.evaluate(() => { document.querySelector('#whitelabel-logo').value = '999999999'; });
   await Promise.all([page.waitForNavigation(), page.click('#submit')]);
   const wrap = await page.locator('.wrap').innerText();
-  check('settings: an ID that is not an image is rejected', wrap.includes('were invalid') && wrap.includes('logo') && (await page.inputValue('#whitelabel-logo')) === '', wrap.slice(0, 160));
+  check('settings: an ID that is not an image is rejected', wrap.includes('were invalid') && wrap.includes('not saved: Logo.') && (await page.inputValue('#whitelabel-logo')) === '', wrap.slice(0, 160));
 
   const pick = async (field, id) => {
     await page.locator(`.whitelabel-media:has(#whitelabel-${field}) .whitelabel-choose`).click();

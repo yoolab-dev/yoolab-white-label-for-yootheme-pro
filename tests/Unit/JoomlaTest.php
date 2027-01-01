@@ -35,14 +35,21 @@ it('resolves media paths only to files inside images/', function () {
     file_put_contents($root . '/images/acme/logo.png', 'x');
     file_put_contents($root . '/secret.png', 'x');
     symlink($root . '/secret.png', $root . '/images/link.png');
+    mkdir($root . '/images-old');
+    file_put_contents($root . '/images-old/logo.png', 'x');
 
     try {
         expect(JoomlaPlatform::imagePath('images/acme/logo.png', $root))->toBe(realpath($root . '/images/acme/logo.png'))
             ->and(JoomlaPlatform::imagePath('images/acme/missing.png', $root))->toBeNull()
             ->and(JoomlaPlatform::imagePath('images/acme', $root))->toBeNull()
             ->and(JoomlaPlatform::imagePath('images/link.png', $root))->toBeNull()
-            ->and(JoomlaPlatform::imagePath('secret.png', $root))->toBeNull();
+            ->and(JoomlaPlatform::imagePath('secret.png', $root))->toBeNull()
+            ->and(JoomlaPlatform::imagePath('./images/acme/logo.png', $root))->toBeNull()
+            ->and(JoomlaPlatform::imagePath('images/../images-old/logo.png', $root))->toBeNull()
+            ->and(JoomlaPlatform::imagePath('images/logo.png', $root . '/images-old'))->toBeNull();
     } finally {
+        unlink($root . '/images-old/logo.png');
+        rmdir($root . '/images-old');
         unlink($root . '/images/link.png');
         unlink($root . '/images/acme/logo.png');
         unlink($root . '/secret.png');

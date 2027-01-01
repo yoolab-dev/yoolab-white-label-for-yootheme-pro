@@ -29,6 +29,8 @@ return new class () implements ServiceProviderInterface {
     {
         $container->set(PluginInterface::class, static function (Container $container): PluginInterface {
             $dispatcher = $container->get(DispatcherInterface::class);
+            // Joomla's container promises nothing about what it returns; without a dispatcher it runs no plugin at all.
+            $dispatcher instanceof DispatcherInterface || throw new \UnexpectedValueException('Joomla has no event dispatcher');
             $config = [];
             foreach ((array) PluginHelper::getPlugin('system', 'whitelabel') as $name => $value) {
                 $config[(string) $name] = $value;
@@ -86,21 +88,25 @@ return new class () implements ServiceProviderInterface {
             default => false,
         };
         if ($refused) {
-            $table->setError(self::MESSAGE);
             $event->addResult(false);
+            // Joomla's models show what the table says. The method leaves with Joomla 7; the save is refused either way.
+            if (method_exists($table, 'setError')) {
+                $table->setError(self::MESSAGE);
+            }
         }
     }
 
     /**
-     * As in JoomlaPlatform.
+     * As in JoomlaPlatform, and the switch as in Settings::hides(): only a clear no shows clients the panels.
      *
      * @param array<string, mixed> $config
      */
     private static function client(array $config): bool
     {
         $hide = defined('WHITELABEL_HIDE_TECHNICAL') ? constant('WHITELABEL_HIDE_TECHNICAL') : self::params($config)['hide_technical'] ?? true;
+        $hide = $hide !== false && !(is_scalar($hide) && in_array(strtolower(trim((string) $hide)), ['0', 'false', 'no', 'off'], true));
 
-        return filter_var($hide, FILTER_VALIDATE_BOOLEAN) && !self::agency($config);
+        return $hide && !self::agency($config);
     }
 
     /** @param array<string, mixed> $config */
@@ -136,6 +142,7 @@ return new class () implements ServiceProviderInterface {
             public ?\Closure $lock = null;
             public ?\Closure $refuse = null;
 
+            /** @return array<string, string|array{string, int}> */
             public static function getSubscribedEvents(): array
             {
                 return ['onAfterInitialise' => ['onAfterInitialise', Priority::NORMAL], 'onExtensionBeforeSave' => 'onExtensionBeforeSave'];

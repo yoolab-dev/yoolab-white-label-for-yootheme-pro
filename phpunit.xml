@@ -4,7 +4,14 @@
          bootstrap="vendor/autoload.php"
          colors="true"
          failOnWarning="true"
-         failOnRisky="true">
+         failOnRisky="true"
+         failOnDeprecation="true"
+         failOnNotice="true"
+         displayDetailsOnTestsThatTriggerDeprecations="true"
+         displayDetailsOnTestsThatTriggerNotices="true"
+         displayDetailsOnTestsThatTriggerWarnings="true">
+    <!-- A deprecation or a notice fails the run on every PHP, and the run names its line: the code must be ready for the next
+         PHP before that PHP is the one a site runs. -->
     <testsuites>
         <!-- Pure PHP: no WordPress, no Joomla, no YOOtheme. -->
         <testsuite name="Unit">
@@ -14,6 +21,9 @@
     <source>
         <include>
             <directory>modules/whitelabel/src</directory>
+            <file>modules/whitelabel-joomla/src/JoomlaPlatform.php</file>
+            <file>modules/whitelabel-wordpress/src/WordpressPlatform.php</file>
+            <file>modules/whitelabel-wordpress/src/Updates.php</file>
         </include>
     </source>
 </phpunit>

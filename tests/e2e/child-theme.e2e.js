@@ -1,5 +1,5 @@
 // WordPress child theme (0.3.0): settings and the zip download only. Installing and
-// activating the theme runs on the throwaway WordPress (child-throwaway.e2e.js).
+// activating the theme runs on a WordPress of its own (child-throwaway.e2e.js).
 // Placeholders filled by run.sh: SCREENSHOT_ID, DOWNLOAD_PATH, SLUG_VALUE.
 async page => {
   const base = 'WP_BASE';
@@ -7,16 +7,13 @@ async page => {
   const check = (name, pass, detail = '') => results.push({ name, pass: !!pass, detail: pass ? '' : String(detail) });
 
   await page.context().clearCookies();
-  await page.goto(`${base}/wp-login.php`);
-  await page.fill('#user_login', 'admin');
-  await page.fill('#user_pass', 'yootheme-local-123');
-  await Promise.all([page.waitForNavigation(), page.click('#wp-submit')]);
+  await page.e2eSignIn(page, `${base}/wp-login.php`, 'admin', 'yootheme-local-123');
   await page.goto(`${base}/wp-admin/options-general.php?page=whitelabel`);
 
   await page.fill('#whitelabel-theme_uri', 'http://acme.example/');
   await Promise.all([page.waitForNavigation(), page.click('#submit')]);
   const wrap = await page.locator('.wrap').innerText();
-  check('child theme: http author URL is rejected', wrap.includes('were invalid') && wrap.includes('theme_uri'), wrap.slice(0, 160));
+  check('child theme: http author URL is rejected', wrap.includes('were invalid') && wrap.includes('not saved: Author URL.'), wrap.slice(0, 160));
 
   await page.fill('#whitelabel-theme_author', 'Acme E2E GmbH');
   await page.fill('#whitelabel-theme_uri', 'https://acme.example/');

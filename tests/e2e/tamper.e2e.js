@@ -9,15 +9,9 @@ async page => {
   await page.context().clearCookies();
   await page.route(u => u.href.includes('guidedtours'), r => r.abort());
   if ('PLATFORM' === 'joomla') {
-    await page.goto(`${base}/administrator/index.php`);
-    await page.fill('#mod-login-username', 'LOGIN_USER');
-    await page.fill('#mod-login-password', 'LOGIN_PASSWORD');
-    await Promise.all([page.waitForNavigation(), page.click('#btn-login-submit')]);
+    await page.e2eSignIn(page, `${base}/administrator/index.php`, 'LOGIN_USER', 'LOGIN_PASSWORD');
   } else {
-    await page.goto(`${base}/wp-login.php`);
-    await page.fill('#user_login', 'LOGIN_USER');
-    await page.fill('#user_pass', 'LOGIN_PASSWORD');
-    await Promise.all([page.waitForNavigation(), page.click('#wp-submit')]);
+    await page.e2eSignIn(page, `${base}/wp-login.php`, 'LOGIN_USER', 'LOGIN_PASSWORD');
   }
   const ajax = 'PLATFORM' === 'joomla' ? 'com_ajax' : 'admin-ajax.php';
   const customizer = 'PLATFORM' === 'joomla'

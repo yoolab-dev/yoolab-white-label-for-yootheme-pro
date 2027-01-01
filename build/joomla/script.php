@@ -12,6 +12,7 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\Installer\InstallerAdapter;
 use Joomla\CMS\Installer\InstallerScriptInterface;
 use Joomla\DI\Container;
+use Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseInterface;
 use Joomla\DI\ServiceProviderInterface;
 use Joomla\Filesystem\Folder;
@@ -38,32 +39,27 @@ return new class () implements ServiceProviderInterface {
                 }
 
                 $db = Factory::getContainer()->get(DatabaseInterface::class);
-                $element = 'yootheme';
-                $folder = 'system';
-                $query = $db->createQuery()
-                    ->select($db->quoteName('custom_data'))
-                    ->from($db->quoteName('#__extensions'))
-                    ->where($db->quoteName('element') . ' = :element')
-                    ->where($db->quoteName('folder') . ' = :folder')
-                    ->bind(':element', $element)
-                    ->bind(':folder', $folder);
+                if (!$db instanceof DatabaseDriver) { // Joomla's container promises nothing about what it returns
+                    return true;
+                }
+                $query = $db->createQuery()->select('custom_data')->from('#__extensions')->where("element = 'yootheme'")->where("folder = 'system'");
                 $storage = json_decode(is_string($data = $db->setQuery($query)->loadResult()) ? $data : '', true);
                 if (is_array($storage) && array_key_exists('whitelabel_protected_keys', $storage)) {
                     unset($storage['whitelabel_protected_keys']);
                     $data = (string) json_encode($storage, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-                    $update = $db->createQuery()
-                        ->update($db->quoteName('#__extensions'))
-                        ->set($db->quoteName('custom_data') . ' = :data')
-                        ->where($db->quoteName('element') . ' = :element')
-                        ->where($db->quoteName('folder') . ' = :folder')
-                        ->bind(':data', $data)
-                        ->bind(':element', $element)
-                        ->bind(':folder', $folder);
+                    $update = $db->createQuery()->update('#__extensions')->set('custom_data = :data')->where("element = 'yootheme'")->where("folder = 'system'")
+                        ->bind(':data', $data);
                     $db->setQuery($update)->execute();
                 }
 
                 return true;
             }
+
+            /**
+             * The latest patch of every line that Joomla still maintains, on the day of the release: each site is held to
+             * the minimum of its own line. The update file names the same lines (bin/build.sh, <targetplatform>).
+             */
+            public const JOOMLA = [5 => '5.4.12', 6 => '6.2.2'];
 
             public function preflight(string $type, InstallerAdapter $adapter): bool
             {
@@ -77,11 +73,9 @@ return new class () implements ServiceProviderInterface {
                 if (PHP_VERSION_ID < 80400) {
                     $problems[] = 'PHP 8.4 or newer (this site runs ' . PHP_VERSION . ')';
                 }
-                // The oldest supported branch and the current one, at the releases that fixed the critical
-                // 2026 core advisories (CVE-2026-123214, CVE-2026-133347).
-                $minimum = version_compare(JVERSION, '6.0', '>=') ? '6.2.2' : '5.4.12';
-                if (version_compare(JVERSION, $minimum, '<')) {
-                    $problems[] = 'Joomla ' . $minimum . ' or newer (this site runs ' . JVERSION . ')';
+                $joomla = $this->lacks(JVERSION);
+                if ($joomla !== null) {
+                    $problems[] = $joomla;
                 }
                 if ($problems === []) {
                     return true;
@@ -93,6 +87,20 @@ return new class () implements ServiceProviderInterface {
                 );
 
                 return false;
+            }
+
+            /**
+             * What a site on this Joomla lacks, or null. A line older than the listed ones needs the oldest of them. A newer
+             * line (7) is let in: this is a minimum, the update file is what limits the lines, and a refusal here would lock
+             * the plugin out on the day that line comes out.
+             */
+            public function lacks(string $joomla): ?string
+            {
+                $line = (int) $joomla;
+                $oldest = min(array_keys(self::JOOMLA));
+                $minimum = self::JOOMLA[$line] ?? ($line < $oldest ? self::JOOMLA[$oldest] : null);
+
+                return $minimum !== null && version_compare($joomla, $minimum, '<') ? 'Joomla ' . $minimum . ' or newer (this site runs ' . $joomla . ')' : null;
             }
 
             public function postflight(string $type, InstallerAdapter $adapter): bool

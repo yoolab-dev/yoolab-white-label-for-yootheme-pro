@@ -1,0 +1,5 @@
+# Read by run.sh (bash). The code the unit tests cover: the core (no CMS calls), who may see or change what on each CMS
+# (the two Platform.php), and the update notice.
+paths=modules/whitelabel/src,modules/whitelabel-joomla/src/JoomlaPlatform.php,modules/whitelabel-wordpress/src/WordpressPlatform.php,modules/whitelabel-wordpress/src/Updates.php
+# The lowest score a run may have, in percent. It only moves up: raise it when the score rises.
+min=90

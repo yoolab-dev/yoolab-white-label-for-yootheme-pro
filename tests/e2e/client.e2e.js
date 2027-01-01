@@ -6,10 +6,7 @@ async page => {
   const check = (name, pass, detail = '') => results.push({ name, pass: !!pass, detail: pass ? '' : String(detail) });
 
   await page.context().clearCookies();
-  await page.goto(`${base}/wp-login.php`);
-  await page.fill('#user_login', 'CLIENT_USER');
-  await page.fill('#user_pass', 'CLIENT_PASSWORD');
-  await Promise.all([page.waitForNavigation(), page.click('#wp-submit')]);
+  await page.e2eSignIn(page, `${base}/wp-login.php`, 'CLIENT_USER', 'CLIENT_PASSWORD');
 
   const forbidden = await page.goto(`${base}/wp-admin/options-general.php?page=whitelabel`);
   check('client: settings page is not reachable', forbidden.status() === 403 || /not allowed/i.test(await page.content()), `status ${forbidden.status()}`);

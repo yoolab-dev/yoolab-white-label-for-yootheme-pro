@@ -128,7 +128,7 @@ final class Settings
             'values' => [
                 self::BRAND => $brand,
                 self::HELP_URL => $url,
-                self::HIDE_TECHNICAL => self::flag($input[self::HIDE_TECHNICAL] ?? true),
+                self::HIDE_TECHNICAL => self::hides($input[self::HIDE_TECHNICAL] ?? true),
                 self::HIDE_HELP => self::flag($input[self::HIDE_HELP] ?? true),
                 self::AGENCY_CAPABILITY => $capability,
                 self::LOGO => $images[self::LOGO],
@@ -188,6 +188,16 @@ final class Settings
         }
 
         return $ref === '' || preg_match(self::IMAGE_ID, $ref) === 1 || preg_match(self::IMAGE_PATH, $ref) === 1 ? $ref : null;
+    }
+
+    /**
+     * Only a clear no shows clients the technical panels; anything that cannot be read, a typing mistake in the constant for
+     * example, hides them. Empty is no clear no either: WordPress's form saves false for "off", Joomla's saves "0". The two
+     * entry files repeat this rule for a damaged installation.
+     */
+    private static function hides(mixed $value): bool
+    {
+        return $value !== false && !(is_scalar($value) && in_array(strtolower(trim((string) $value)), ['0', 'false', 'no', 'off'], true));
     }
 
     private static function flag(mixed $value): bool

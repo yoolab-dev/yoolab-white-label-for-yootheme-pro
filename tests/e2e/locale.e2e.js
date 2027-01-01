@@ -7,10 +7,7 @@ async page => {
   const check = (name, pass, detail = '') => results.push({ name, pass: !!pass, detail: pass ? '' : String(detail) });
 
   await page.context().clearCookies();
-  await page.goto(`${base}/wp-login.php`);
-  await page.fill('#user_login', 'CLIENT_USER');
-  await page.fill('#user_pass', 'CLIENT_PASSWORD');
-  await Promise.all([page.waitForNavigation(), page.click('#wp-submit')]);
+  await page.e2eSignIn(page, `${base}/wp-login.php`, 'CLIENT_USER', 'CLIENT_PASSWORD');
 
   await page.goto(`${base}/wp-admin/admin-ajax.php?action=yootheme&yootheme=customizer`);
   await page.waitForFunction(() => window.yootheme && yootheme.customizer, null, { timeout: 30000 });

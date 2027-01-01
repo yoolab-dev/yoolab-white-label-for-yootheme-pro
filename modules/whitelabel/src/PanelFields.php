@@ -26,7 +26,7 @@ final class PanelFields
         $hidden = ProtectedKeys::PANELS;
 
         for ($i = 0; $i < count($hidden); $i++) {
-            foreach (self::fields($panels, $hidden[$i]) as $field) {
+            foreach (self::fields($panels, $hidden[$i]) as [, $field]) {
                 $target = $field['panel'] ?? null;
                 if (($field['type'] ?? null) === 'button-panel' && is_string($target) && !in_array($target, $hidden, true)) {
                     $hidden[] = $target;
@@ -49,7 +49,7 @@ final class PanelFields
         $keys = [];
 
         foreach (self::hiddenPanels($customizer) as $panel) {
-            foreach (self::fields($panels, $panel) as $name => $field) {
+            foreach (self::fields($panels, $panel) as [$name, $field]) {
                 if (!in_array($field['type'] ?? null, self::NO_VALUE, true) && self::isKey($name)) {
                     $keys[$name] = true;
                 }
@@ -70,7 +70,7 @@ final class PanelFields
 
     /**
      * @param array<mixed> $panels
-     * @return array<string, array<mixed>>
+     * @return list<array{string, array<mixed>}> name and field
      */
     private static function fields(array $panels, string $panel): array
     {
@@ -81,10 +81,11 @@ final class PanelFields
     }
 
     /**
-     * Fields by effective name (`name` overrides the array key); containers (`fields`) are expanded.
+     * Fields with their effective name (`name` overrides the array key); containers (`fields`) are expanded. A list, because
+     * fields added without a name have a number for a key, and two of them can have the same one.
      *
      * @param array<mixed> $fields
-     * @return array<string, array<mixed>>
+     * @return list<array{string, array<mixed>}> name and field
      */
     private static function flatten(array $fields): array
     {
@@ -95,12 +96,12 @@ final class PanelFields
                 continue;
             }
             if (is_array($field['fields'] ?? null)) {
-                $out += self::flatten($field['fields']);
+                $out = [...$out, ...self::flatten($field['fields'])];
                 continue;
             }
             $name = $field['name'] ?? $key;
             if (is_string($name) || is_int($name)) {
-                $out[(string) $name] = $field;
+                $out[] = [(string) $name, $field];
             }
         }
 

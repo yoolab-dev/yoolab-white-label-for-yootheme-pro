@@ -1,4 +1,4 @@
-// Throwaway WordPress (tests/e2e/throwaway): the child theme is installed and active. Checks the
+// The lab's WordPress for the child theme (wordpress-child): the theme is installed and active. Checks the
 // Themes screen, YOOtheme's customizer under the child, and that a second download is refused.
 // Placeholders filled by run.sh: BRAND_VALUE, SLUG_VALUE.
 async page => {
@@ -8,10 +8,7 @@ async page => {
   const check = (name, pass, detail = '') => results.push({ name, pass: !!pass, detail: pass ? '' : String(detail) });
 
   await page.context().clearCookies();
-  await page.goto(`${base}/wp-login.php`);
-  await page.fill('#user_login', 'admin');
-  await page.fill('#user_pass', 'throwaway-local-123');
-  await Promise.all([page.waitForNavigation(), page.click('#wp-submit')]);
+  await page.e2eSignIn(page, `${base}/wp-login.php`, 'admin', 'throwaway-local-123');
 
   await page.goto(`${base}/wp-admin/themes.php`);
   const active = (await page.locator('.theme.active .theme-name').innerText().catch(() => '')).trim();

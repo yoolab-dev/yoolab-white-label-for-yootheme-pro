@@ -15,9 +15,9 @@ Changes: [`CHANGELOG.md`](CHANGELOG.md).
 | | Minimum | Tested on |
 |---|---|---|
 | YOOtheme Pro | 5.0.60 (older 5.0.x have critical security flaws) | 5.0.60 |
-| WordPress | 6.7 | 7.2 |
+| WordPress | 7.2 | 7.2 |
 | Joomla | 5.4.12 or 6.2.2 | 5.4.12, 6.2.2 |
-| PHP | 8.4 | 8.4 |
+| PHP | 8.4 | 8.4; also WordPress on 8.6 and Joomla 6 on 8.5 |
 
 ## Install and update
 
@@ -124,6 +124,9 @@ define('WHITELABEL_THEME_SCREENSHOT', '44');        // attachment ID
 define('WHITELABEL_HIDE_SETTINGS', true);           // WordPress: hide the settings page entirely
 ```
 
+`WHITELABEL_HIDE_TECHNICAL` shows clients the technical panels only for a clear no: `false`, `0`, `'0'`, `'false'`, `'no'` or
+`'off'`. Any other value hides them, so a typing mistake uncovers nothing.
+
 Not renamed, by design:
 - folders, slugs, CSS prefixes and the update endpoint, because renaming them breaks updates;
 - anything on the front end, because YOOtheme prints no "powered by";
@@ -143,35 +146,58 @@ Not renamed, by design:
 ## Development
 
 ```bash
-composer install
-composer check          # Pint, PHPStan level 10, Pest unit tests
-bin/build.sh all 0.6.0  # dist/: both zips, their update files and SBOMs, SHA256SUMS; attach all of it to
+composer install && npm ci  # npm: axe-core for the browser checks, nothing of it is shipped
+composer check          # Pint, PHPStan level 10 on both Joomla lines, Pest unit tests
+composer mutate         # do the unit tests notice a wrong core? About half a minute, see below
+bin/build.sh all 0.6.1  # dist/: both zips, their update files and SBOMs, SHA256SUMS; attach all of it to
                         # EVERY release (release.yml does); same commit, same bytes
 bin/audit <dir>         # check an unpacked YOOtheme release before supporting it (exit 1 = drift)
 tests/e2e/lab/setup.sh  # start the test sites (Docker) and install YOOtheme Pro on them
-tests/e2e/run.sh        # browser checks on those sites
-tests/e2e/faults.py wordpress   # requests past the browser, and the plugin broken in every way (also joomla, joomla54)
-VERSION=0.6.0 tests/e2e/upgrade.sh   # over the last release, then an update offered and installed by the CMS
+tests/e2e/run.sh        # browser checks on those sites; in Chrome also the line below
+python3 tests/e2e/faults.py all # requests past the browser, and the plugin broken in every way (or one site, e.g. joomla54)
+tests/e2e/upgrade.sh    # refused below the minimums, then over the last release, then an update offered and installed by the CMS
 ```
 
-The lab (`tests/e2e/lab/`) is WordPress on port 8910, Joomla 6 on 8911 and Joomla 5.4 on
-8912. It reads YOOtheme Pro from `../yootheme/yootheme_{wp,j}_<version>.zip` (not included; pick another
+- **PHPStan** reads the CMSs' own code: WordPress from `php-stubs/wordpress-stubs`, Joomla's libraries of every line it still
+  maintains through `bin/joomla-source.sh`, one run per line. Only YOOtheme's signatures are written by hand (`stubs/`).
+- **A deprecation or a notice fails the unit tests**, on every PHP; CI also runs them on the newest one.
+- **Mutation testing:** `composer mutate` changes the core, the two classes that decide who is a client, and the update notice
+  one detail at a time, and runs the unit tests against each of some 980 changes. A run below the minimum in
+  `tests/mutation/settings` fails: a change came without a test that would notice it going wrong. How to read it, and which
+  changes are known to stay: [`tests/mutation/README.md`](tests/mutation/README.md). It runs before every push of plugin
+  code, and in CI in its own job.
+- **At a release:** the WordPress version of `php-stubs/wordpress-stubs`, and the version and checksum of each Joomla line at the
+  top of `bin/joomla-source.sh`. That script, the mutation runner and the tests of the update notice are the same files in every
+  Yoolab plugin, generated from one source.
+
+The lab (`tests/e2e/lab/`) is WordPress on port 8910, Joomla 6 on 8911 and Joomla 5.4 on 8912, all on PHP 8.4, and two sites
+more on the newest PHP: WordPress on 8913 (PHP 8.6) and Joomla 6 on 8914 (PHP 8.5). Those two report deprecations and notices;
+the official images hide them. It reads YOOtheme Pro from `../yootheme/yootheme_{wp,j}_<version>.zip` (not included; pick another
 version with `YOOTHEME_VERSION`). Remove it with `tests/e2e/lab/compose.sh down -v`.
 
-`tests/e2e/run.sh [wordpress|joomla|joomla54|all]` does the following on each site:
+**Several suites at the same time.** `LANE=<1 to 9>` before any of these commands uses a copy of the whole lab, with its own
+containers, databases and address: `LANE=2` is on `127.0.0.3`, same ports. So each browser and the upgrade test can have one.
+Build once before they start (`bin/build.sh all 0.0.0-dev`) and give them `BUILT=1 VERSION=0.0.0-dev`, because they share
+`dist/`. `LANE=2 tests/e2e/lab/compose.sh down -v` removes a copy.
+
+`tests/e2e/run.sh [all|wordpress|joomla|joomla54|wordpress-php86|joomla-php85]` does the following on each site:
 1. builds and installs the plugin;
-2. runs the checks (59 on WordPress, 46 on each Joomla): agency, client (YOOtheme's news window due on
+2. runs the checks: agency, client (YOOtheme's news window due on
    that visit), a tampered save as client and the same as agency for control (including a field added by
    a stand-in third-party module, `tests/e2e/thirdparty/`), the API key kept out of the client's page, on
    Joomla the template style form and the plugin options, a German locale (WordPress), logo and admin
    icon, the WordPress child theme, plugin off, then uninstall;
+   the settings with the keyboard alone, and the administrator, the customizer and the home page with axe-core and the
+   Tab key as visitor, agency and client: with the plugin nothing may be worse than without it (`a11y.e2e.js`);
 3. restores the theme config and, on Joomla, the YOOtheme update-site key and quick icon module, deletes
-   the test user and images, and removes the plugin.
+   the test user and images, and removes the plugin;
+4. fails when PHP reported anything about the plugin meanwhile.
 
-Different targets can run at the same time. The child theme is installed and activated on a **throwaway
-WordPress** (`tests/e2e/throwaway/`, port 8915), started for the run and removed with its volumes. A
-script that returns no results at all (a stalled browser) is run once more and logged as `RETRY`;
-assertion failures are never retried.
+`BROWSER=firefox` or `webkit` needs a `PLAYWRIGHT_CLI` that drives it. The sites run at the same time. The child theme is
+installed and activated on a **WordPress of its own** (port 8915), because that switches a site's theme; the run empties it
+first. A script that returns no results at all (a stalled browser) is run once more and logged as `RETRY`;
+assertion failures are never retried. When Chrome lost files of the lab because the machine's network changed
+(any container that starts or stops does that), the site's run is void and starts again, three times at most.
 
 ### Supporting a new YOOtheme release
 
@@ -213,9 +239,10 @@ modules/whitelabel-wordpress/  WordPress adapter (platform, settings page, theme
 modules/whitelabel-joomla/     Joomla adapter (platform, generated admin language file)
 build/wordpress/               plugin entry and uninstall files
 build/joomla/                  plugin manifest (options form), service provider, extension class, uninstall script
-bin/                           build.sh, audit
-stubs/                         signatures for PHPStan (no YOOtheme code)
+bin/                           build.sh, audit, joomla-source.sh (Joomla's code for PHPStan)
+stubs/                         YOOtheme's signatures for PHPStan (no YOOtheme code)
 tests/Unit/                    Pest, pure PHP
+tests/mutation/                mutation testing: runner, minimum, known survivors
 tests/Fixtures/release/        synthetic YOOtheme release layout for the audit tests
 tests/e2e/                     playwright-cli checks + wp-cli and Joomla fixtures
 ```

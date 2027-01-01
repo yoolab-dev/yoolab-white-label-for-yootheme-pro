@@ -206,3 +206,54 @@ it('guards the params of a Joomla template style', function (string $params, ?ar
 it('leaves a style without settings alone', function () {
     expect(SaveGuard::style('{"yootheme":"true"}', [], ['webp']))->toBeNull();
 });
+
+it('writes the styles of the icon to the letter', function () {
+    $mask = static fn(string $url, string $size): string => "-webkit-mask:{$url} center/{$size} no-repeat;mask:{$url} center/{$size} no-repeat";
+    $url = 'url("\2f i\2e svg")';
+
+    expect(IconAssets::wordpress('/i.svg'))->toBe(
+        '#adminmenu #toplevel_page_admin-ajax-action-yootheme-yootheme-customizer div.wp-menu-image:before{content:"";background-color:currentColor;' . $mask($url, '20px 20px') . '}'
+        . '#wpadminbar #wp-admin-bar-yootheme .ab-icon:before{content:"";display:block;width:20px;height:20px;background-color:currentColor;' . $mask($url, '20px 20px') . '}',
+    )->and(IconAssets::joomla('/i.svg'))->toBe(
+        ".yo-quicklink-menu.yo-quicklink-menu{-webkit-mask-image:{$url};mask-image:{$url}}"
+        . '.yo-quicklink-cpanel.yo-quicklink-cpanel{background-color:currentColor;' . $mask($url, 'contain') . '}',
+    );
+});
+
+it('writes the script of the logo to the letter', function () {
+    expect(LogoAssets::script('Acme'))->toBe(
+        '(()=>{const b="Acme",s=document.createElement("style");s.id="whitelabel-logo";'
+        . 's.textContent=".yo-sidebar-logo{font-size:0!important}.yo-sidebar-logo::after{content:\u0022Acme\u0022;font-size:1.5rem}";'
+        . 'document.head.appendChild(s);if(!b)return;const f=()=>{const h=document.querySelector(".yo-sidebar-logo");'
+        . 'if(h&&h.getAttribute("aria-label")!==b){h.setAttribute("aria-label",b);h.title=b}};'
+        . 'new MutationObserver(f).observe(document.documentElement,{childList:true,subtree:true});f()})()',
+    );
+});
+
+it('names the file of the texts and keeps them readable', function () {
+    $dir = sys_get_temp_dir() . '/whitelabel-test-' . bin2hex(random_bytes(4));
+    $file = Strings::file('Ação/2', $dir);
+    $text = '{"YOOtheme Help":"Ação/2 Help","YOOtheme":"Ação/2"}';
+    try {
+        expect($file)->toBe($dir . '/strings-' . substr(hash('sha256', $text), 0, 16) . '.json')->and(file_get_contents($file))->toBe($text);
+    } finally {
+        unlink($file);
+        rmdir($dir);
+    }
+});
+
+it('keeps a style readable: no escaped slashes or letters, and a plain list of what it put back', function () {
+    $result = SaveGuard::style('{"x":"a/ü"}', ['avif' => 'a/ü'], ['webp', 'avif']);
+
+    expect($result)->toBe(['params' => '{"x":"a/ü","config":"{\"avif\":\"a/ü\"}"}', 'reset' => ['avif']]);
+});
+
+it('puts nested keys back without touching what lies beside them', function (array $posted, array $stored, array $values, array $reset) {
+    expect(SaveGuard::apply($posted, $stored, ['a.b.c']))->toBe(['values' => $values, 'reset' => $reset]);
+})->with([
+    'the client sends a text where the group was' => [['a' => 'x'], ['a' => ['b' => ['c' => 1]]], ['a' => ['b' => ['c' => 1]]], []],
+    'the client adds a key that was never stored' => [['a' => ['b' => ['c' => 1, 'd' => 2]]], [], ['a' => ['b' => ['d' => 2]]], []],
+    'a group without the key' => [['a' => ['b' => ['d' => 2]]], ['a' => []], ['a' => ['b' => ['d' => 2]]], []],
+    'a text in the place of a group' => [['a' => ['b' => 'x']], [], ['a' => ['b' => 'x']], []],
+    'an empty value is a value' => [['a' => ['b' => ['c' => 1]]], ['a' => ['b' => ['c' => null]]], ['a' => ['b' => ['c' => null]]], ['a.b.c']],
+]);

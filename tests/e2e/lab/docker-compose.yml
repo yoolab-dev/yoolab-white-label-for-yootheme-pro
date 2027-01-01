@@ -1,8 +1,11 @@
-# White Label's own e2e lab: WordPress, Joomla 6 and Joomla 5.4, each with YOOtheme Pro. Local only;
-# every credential here is a throwaway. Start and install with ./setup.sh, remove with
+# White Label's own e2e lab: WordPress, and a Joomla site for every line that Joomla still maintains (6 and 5.4), each
+# with YOOtheme Pro. Local only; every credential here is a throwaway. Start and install with ./setup.sh, remove with
 # `./compose.sh down -v`. It has its own project name, volumes and ports, so it disturbs no other stack.
 #   WordPress http://localhost:8910 · Joomla 6 http://localhost:8911 · Joomla 5.4 http://localhost:8912
+#   On the newest PHP of the official images: WordPress http://localhost:8913 (8.6) · Joomla 6 http://localhost:8914 (8.5)
 #   (admin / yootheme-local-123)
+#   And http://localhost:8915, where run.sh activates the child theme: that switches a site's theme, so it has one of its own.
+# LANE=1, 2, … (see compose.sh): another copy of all of it, on 127.0.0.2, 127.0.0.3, … with the same ports.
 # Gap vs. a real site: fresh installs without content, no HTTPS, one shared database server.
 name: whitelabel-hardening-lab
 
@@ -34,6 +37,9 @@ services:
     environment:
       MARIADB_ROOT_PASSWORD: lab-local
       MARIADB_DATABASE: wordpress
+    # A copy (LANE) does not wait for the disk after every write; only a crash could lose data. The lab itself keeps the
+    # default, and so does a load test.
+    command: mariadbd ${LAB_DB_OPTIONS:-}
     volumes: [db:/var/lib/mysql]
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
@@ -44,13 +50,15 @@ services:
     image: wordpress:7.2.0-php8.4-apache@sha256:0e2cddfaa14243973d6954a01d82f73e6c493cb350b4458a1a9230694118b311
     depends_on:
       db: { condition: service_healthy }
-    ports: ["127.0.0.1:8910:80"]
+    ports: ["${LAB_IP:-127.0.0.1}:8910:80"]
     environment: *wp-env
     volumes: [wp-html:/var/www/html]
 
-  wp-cli:
+  wp-cli: &wp-cli
     image: wordpress:cli-php8.4@sha256:7da175c88b14338ff0ca9ae97171681b4c6254bec45a0c74fc8e939381835165
     profiles: [tools]
+    entrypoint: [sleep, infinity] # stays on for `docker exec`: a new container per command takes a second
+    init: true # or it takes ten seconds to stop
     user: "33:33"
     depends_on: [wordpress]
     environment: *wp-env
@@ -60,22 +68,93 @@ services:
       - ../../../dist:/dist:ro
       - ..:/e2e:ro
 
+  # The newest PHP: deprecations show here first. PHP reports everything (E_ALL) into the container's log, where the suites
+  # read it; the other sites keep the images' shorter list, as real sites do. PHP hands its messages to Apache, which drops a
+  # deprecation as "info" unless told otherwise: without the second file no image ever shows one.
+  wordpress-php86:
+    image: wordpress:7.2.0-php8.6-apache@sha256:2458404f40501779c5d7951588bf92e029490e648b4914523ef75b9ff4e4dcf6 # PHP 8.6.1
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ["${LAB_IP:-127.0.0.1}:8913:80"]
+    environment:
+      <<: *wp-env
+      WORDPRESS_DB_NAME: wordpress86
+    volumes: [wp86-html:/var/www/html]
+    configs:
+      - { source: php-reports-everything, target: /usr/local/etc/php/conf.d/zz-lab.ini }
+      - { source: apache-logs-everything, target: /etc/apache2/conf-enabled/zz-lab.conf }
+      - { source: wordpress-reports-everything, target: /var/www/html/wp-content/mu-plugins/lab-reports-everything.php }
+
+  wp-cli-php86: # wp-cli itself runs on PHP 8.4: only what it starts (install, activate) misses the newest PHP
+    <<: *wp-cli
+    depends_on: [wordpress-php86]
+    environment: { <<: *wp-env, WORDPRESS_DB_NAME: wordpress86 }
+    volumes:
+      - wp86-html:/var/www/html
+      - ${YOOTHEME_ZIPS:?use compose.sh}/yootheme_wp_${YOOTHEME_VERSION:-5.0.60}.zip:/pkg/yootheme_wp.zip:ro
+      - ..:/e2e:ro
+
+  # Emptied by run.sh before each use. It is always there, because a container that starts or stops takes requests from
+  # every Chrome on this machine, those of other suites too.
+  wordpress-child:
+    image: wordpress:7.2.0-php8.4-apache@sha256:0e2cddfaa14243973d6954a01d82f73e6c493cb350b4458a1a9230694118b311
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ["${LAB_IP:-127.0.0.1}:8915:80"]
+    environment:
+      <<: *wp-env
+      WORDPRESS_DB_NAME: wordpress_child
+    volumes: [wpchild-html:/var/www/html]
+
+  wp-cli-child:
+    <<: *wp-cli
+    depends_on: [wordpress-child]
+    environment: { <<: *wp-env, WORDPRESS_DB_NAME: wordpress_child }
+    volumes:
+      - wpchild-html:/var/www/html
+      - ${YOOTHEME_ZIPS:?use compose.sh}/yootheme_wp_${YOOTHEME_VERSION:-5.0.60}.zip:/pkg/yootheme_wp.zip:ro
+
   joomla:
     <<: *joomla
     image: joomla:latest@sha256:c02ed43cf567752a7d61d1f1f4e449a0065d0ff776e05afbedefb0e86b2c0620 # 6.2.2, PHP 8.4
-    ports: ["127.0.0.1:8911:80"]
+    ports: ["${LAB_IP:-127.0.0.1}:8911:80"]
     environment: { <<: *joomla-env, JOOMLA_DB_NAME: joomla6 }
     volumes: [j6-html:/var/www/html]
 
   joomla54:
     <<: *joomla
     build: { context: ., dockerfile: Dockerfile.joomla54 } # 5.4.12, PHP 8.4
-    ports: ["127.0.0.1:8912:80"]
+    ports: ["${LAB_IP:-127.0.0.1}:8912:80"]
     environment: { <<: *joomla-env, JOOMLA_DB_NAME: joomla54 }
     volumes: [j54-html:/var/www/html]
+
+  joomla-php85:
+    <<: *joomla
+    image: joomla:6.2.2-php8.5-apache@sha256:51f505ef4223d20f74022b2161d6370cddd09ff3a45ee63ae89054ff3694ab4f # 6.2.2, PHP 8.5.14
+    ports: ["${LAB_IP:-127.0.0.1}:8914:80"]
+    environment: { <<: *joomla-env, JOOMLA_DB_NAME: joomla85 }
+    volumes: [j85-html:/var/www/html]
+    configs:
+      - { source: php-reports-everything, target: /usr/local/etc/php/conf.d/zz-lab.ini }
+      - { source: apache-logs-everything, target: /etc/apache2/conf-enabled/zz-lab.conf }
+
+configs:
+  php-reports-everything:
+    content: |
+      error_reporting = E_ALL
+  apache-logs-everything:
+    content: |
+      LogLevel php:info
+  # WordPress sets a shorter list of its own at each request. Not with WP_DEBUG: it changes what YOOtheme does.
+  wordpress-reports-everything:
+    content: |
+      <?php error_reporting(E_ALL);
 
 volumes:
   db:
   wp-html:
+  wp86-html:
+  wpchild-html:
   j6-html:
   j54-html:
+  j85-html:

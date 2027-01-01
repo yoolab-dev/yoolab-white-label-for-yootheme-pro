@@ -35,6 +35,7 @@ final class WhiteLabel extends CMSPlugin implements SubscriberInterface
         parent::__construct($config);
     }
 
+    /** @return array<string, string|array{string, int}> */
     public static function getSubscribedEvents(): array
     {
         return [
@@ -71,9 +72,10 @@ final class WhiteLabel extends CMSPlugin implements SubscriberInterface
 
         $platform = new JoomlaPlatform();
         $settings = $platform->settings();
-        if ($settings->hasBrand()) {
+        $language = $app->getLanguage();
+        if ($settings->hasBrand() && $language !== null) {
             try {
-                BrandLanguage::load($app->getLanguage(), $settings->brand, $platform->cacheDir());
+                BrandLanguage::load($language, $settings->brand, $platform->cacheDir());
             } catch (\RuntimeException $e) {
                 Log::write('WARN', 'admin_language_unavailable', ['reason' => $e->getMessage()]);
             }
@@ -126,8 +128,11 @@ final class WhiteLabel extends CMSPlugin implements SubscriberInterface
         }
 
         Log::write('WARN', 'settings_change_refused', ['user' => Factory::getApplication()->getIdentity()?->id]);
-        $table->setError('White Label: only the agency may change these settings.');
         $event->addResult(false);
+        // Joomla's models show what the table says. The method leaves with Joomla 7; the save is refused either way.
+        if (method_exists($table, 'setError')) {
+            $table->setError('White Label: only the agency may change these settings.');
+        }
     }
 
     /** A template style saved through com_templates (`jform[params][config]`): same guard as the customizer save. */
@@ -138,6 +143,8 @@ final class WhiteLabel extends CMSPlugin implements SubscriberInterface
         if (($table->template ?? null) !== 'yootheme' || !$platform->settings()->hideTechnical || !$platform->isClient()) {
             return;
         }
+        // Every Joomla table is one; anything else could not be put right below, so the save is refused (onExtensionBeforeSave).
+        $table instanceof \stdClass || throw new \UnexpectedValueException('the style is no table');
 
         // YOOtheme is not booted in com_templates requests: read its storage from the database.
         $keys = JoomlaPlatform::protectedKeys();

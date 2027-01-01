@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Upgrade test on the lab's sites, the way a site owner does it:
-#   1. the published release FROM is installed and does its work (the agency's name, the save guard);
+#   1. the published release FROM is installed and does its work (the agency's name, the save guard); the zip in dist/ is
+#      refused while the CMS says it is one patch older than the minimum of its line, and the installer says what is needed;
 #   2. the zip in dist/ is installed over it: still active, layouts untouched, same page, new code running;
 #   3. a made-up later version is offered by the update file and installed by the CMS's own updater, and a
 #      package that does not match its checksum is refused.
@@ -8,22 +9,40 @@
 # github.com, Joomla through the update address in its database. Not covered: GitHub's own redirects.
 #
 # Usage: bin/build.sh all <version> && VERSION=<version> tests/e2e/upgrade.sh [wordpress|joomla|joomla54|all]
-#   FROM=0.5.1 (default) · needs gh to download that release
+#   FROM=0.6.0 (default) · needs gh to download that release
 set -euo pipefail
 # shellcheck source=tests/e2e/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 sites="${1:-all}"
 [[ "$sites" != all ]] || sites="wordpress joomla joomla54"
+for site in $sites; do [[ "$site" =~ ^(wordpress|joomla|joomla54)$ ]] || { echo "upgrade: wordpress, joomla, joomla54 or all, not '$site'" >&2; exit 2; }; done
+declare -A below=([wordpress]=7.1.9 [joomla]=6.2.1 [joomla54]=5.4.11) # one patch below the minimum of the site's own line
+declare -A refusal=( # what the installer answers there: what the site runs and what is needed
+    [wordpress]='Your WordPress version is 7.1.9, however the uploaded plugin requires 7.2'
+    [joomla]='needs Joomla 6.2.2 or newer (this site runs 6.2.1)'
+    [joomla54]='needs Joomla 5.4.12 or newer (this site runs 5.4.11)'
+)
 version="${VERSION:-0.0.0-dev}"
-from="${FROM:-0.5.1}"
+from="${FROM:-0.6.0}"
 later=9.9.9
 repo=yoolab-dev/yoolab-white-label-for-yootheme-pro
 work="$(mktemp -d)"
 fake=wp-content/mu-plugins/whitelabel-github.php
+older() { # <site> <1|0>: the CMS says it runs a version below the plugin's minimum, or its own again
+    local file=wp-includes/version.php edit="s/^\\\$wp_version = .*/\\\$wp_version = '${below[$1]}';/"
+    [[ "$1" == wordpress ]] || { file=libraries/src/Version.php edit="s/PATCH_VERSION = .*;/PATCH_VERSION = ${below[$1]##*.};/"; }
+    if [[ "$2" == 1 ]]; then
+        compose exec -T "$1" sh -c "cp -p $file /tmp/whitelabel-version && sed -i \"$edit\" $file"
+    else
+        compose exec -T "$1" sh -c "[ ! -f /tmp/whitelabel-version ] || { cp -p /tmp/whitelabel-version $file && rm /tmp/whitelabel-version; }"
+    fi
+}
 # shellcheck disable=SC2329 # called by the trap
 cleanup() {
-    compose exec -T wordpress sh -c "rm -rf release-test $fake" || true
-    for site in joomla joomla54; do compose exec -T "$site" rm -rf release-test || true; done
+    for site in $sites; do
+        older "$site" 0 || true
+        compose exec -T "$site" sh -c "rm -rf release-test $fake" || true
+    done
     rm -rf "${work:?}"
 }
 trap cleanup EXIT
@@ -66,7 +85,8 @@ joomla_update() { # <site>: Extensions → Update, as an administrator; prints t
 }
 
 for site in $sites; do
-    kind="$([[ $site == wordpress ]] && echo wordpress || echo joomla)"
+    kind="$(cms "$site")"
+    runs "$site"
     # A clean start: uninstalled, so nothing of an earlier run counts as kept.
     before="$(layouts "$site")"
     if [[ "$site" == wordpress ]]; then
@@ -82,11 +102,19 @@ for site in $sites; do
     switch "$site" on
     sleep 3
     check "$site $from installed" [ "$(installed "$site")" = "$from active" ]
-    python3 "$here/works.py" "$site" prepare
+    python3 "$here/works.py" "$site" settings
     saved="$(setting "$site")"
     check "$site $from does its work" works "$site"
 
-    since="$(now)"
+    # Refused on one patch below the minimum, accepted right after on the site's real version: same zip, same installer.
+    older "$site" 1
+    install_zip "$site" "$root/dist/$slug-$kind-$version.zip" || true
+    older "$site" 0
+    said="$(tr -s '[:space:]' ' ' <<<"$said")" # the Joomla CLI breaks its lines
+    check "$site on ${below[$site]}, below the minimum: the installer says what it runs and what is needed (${said:0:300})" has "$said" "${refusal[$site]}"
+    check "$site on ${below[$site]}: $version is refused, $from stays" [ "$(installed "$site")" = "$from active" ]
+
+    since="$(log_mark "$site")"
     install_zip "$site" "$root/dist/$slug-$kind-$version.zip"
     sleep 3
     check "$site $version installed over it, still on" [ "$(installed "$site")" = "$version active" ]
@@ -115,7 +143,7 @@ PHP
         row="$(wp --user=admin eval 'require_once ABSPATH . "wp-admin/includes/admin.php"; set_current_screen("plugins"); $file = "yoolab-white-label-for-yootheme-pro/yoolab-white-label-for-yootheme-pro.php"; wp_plugin_update_row($file, get_plugins()[$file]);')"
         check "$site shows the notice on the plugins screen" grep -qE 'There is a new version of Yoolab White Label' <<<"$row"
         compose exec -T wordpress sh -c "echo changed >> release-test/$slug-wordpress-$later.zip"
-        compose run --rm -T wp-cli wp plugin update "$slug" >"$work/out.txt" 2>&1 || true
+        compose exec -T wp-cli wp plugin update "$slug" >"$work/out.txt" 2>&1 || true
         check "$site refuses a zip that does not match" has "$(cat "$work/out.txt")" 'does not match the checksum'
         check "$site keeps $version then" [ "$(installed "$site")" = "$version active" ]
         publish "$site"
@@ -137,7 +165,8 @@ PHP
     check "$site layouts untouched by the update" [ "$(layouts "$site")" = "$before" ]
     check "$site does its work after the update" works "$site"
     check "$site setting kept by the update" [ "$(setting "$site")" = "$saved" ]
-    errors="$(log_since "$site" "$since" | grep -E 'PHP (Fatal|Warning|Parse|Deprecated|Notice)|"event":"failed"' | grep -i whitelabel || true)"
+    logged="$(log_since "$site" "$since")"
+    errors="$(grep -E 'PHP (Fatal|Warning|Parse|Deprecated|Notice)|"event":"failed"' <<<"$logged" | grep -iE 'white.?label' || true)"
     check "$site no PHP errors from the plugin ${errors:0:600}" [ -z "$errors" ]
 done
-finish
+finish upgrade

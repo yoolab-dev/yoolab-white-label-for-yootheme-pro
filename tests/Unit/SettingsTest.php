@@ -102,3 +102,38 @@ it('round-trips through toArray', function () {
 it('accepts a Joomla ACL action as agency capability', function () {
     expect(Settings::from(['agency_capability' => 'core.admin'])->agencyCapability)->toBe('core.admin');
 });
+
+it('means the same without any values as with none stored', function () {
+    expect(new Settings())->toEqual(Settings::from([]))
+        ->and(Settings::from([])->toArray())->toBe([
+            'brand' => '', 'help_url' => '', 'hide_technical' => true, 'hide_help' => true, 'agency_capability' => 'manage_options',
+            'logo' => '', 'icon' => '', 'theme_author' => '', 'theme_uri' => '', 'theme_screenshot' => '',
+        ])->and(Settings::validate([])['errors'])->toBe([]);
+});
+
+it('takes values up to the limit, and none beyond it', function (string $field, string $longest, string $tooLong) {
+    expect(Settings::validate([$field => $longest]))->toBe(['values' => [...new Settings()->toArray(), $field => $longest], 'errors' => []])
+        ->and(Settings::validate([$field => $tooLong]))->toBe(['values' => new Settings()->toArray(), 'errors' => [$field]]);
+})->with([
+    'the name' => ['brand', str_repeat('é', 60), str_repeat('é', 61)],
+    'the author' => ['theme_author', str_repeat('é', 100), str_repeat('é', 101)],
+    'the help address' => ['help_url', 'https://a.example/' . str_repeat('a', 2030), 'https://a.example/' . str_repeat('a', 2031)],
+    'the theme address' => ['theme_uri', 'https://a.example/' . str_repeat('a', 2030), 'https://a.example/' . str_repeat('a', 2031)],
+    'the permission' => ['agency_capability', str_repeat('a', 64), str_repeat('a', 65)],
+    'a number of an image' => ['logo', '1' . str_repeat('0', 19), '1' . str_repeat('0', 20)],
+]);
+
+it('takes only an address that every browser reads the same', function (mixed $url, string $clean) {
+    expect(Settings::from(['help_url' => $url])->helpUrl)->toBe($clean);
+})->with([
+    ['HTTPS://A.example/', 'HTTPS://A.example/'], ['https://a.example/a b', ''], ['https://', ''], ['https:///x', ''], ['https:x', ''], ['//a.example/', ''],
+    [['https://a.example/'], ''], [null, ''], [true, ''],
+]);
+
+it('lets the server lock each field, and names them in one list', function () {
+    $locks = ['x' => 1, ...array_fill_keys(Settings::fields(), '')];
+
+    expect(Settings::from([], $locks)->locked)->toBe([
+        'brand', 'help_url', 'hide_technical', 'hide_help', 'agency_capability', 'logo', 'icon', 'theme_author', 'theme_uri', 'theme_screenshot',
+    ]);
+});
