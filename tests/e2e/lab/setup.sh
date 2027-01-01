@@ -56,6 +56,9 @@ joomla() { # <service> <port> <database>
         ./compose.sh exec -T "$1" rm -f tmp/yootheme_j.zip
     fi
     sql "$3" "UPDATE ${prefix}template_styles SET home = IF(template = 'yootheme', '1', '0') WHERE client_id = 0"
+    # A new Joomla signs up for automated updates when its dashboard is first opened. joomla.org refuses this address, Joomla
+    # switches them off, and the dashboard shows another message from then on: off from the start, and nothing is sent.
+    sql "$3" "UPDATE ${prefix}extensions SET params = JSON_SET(params, '$.autoupdate', 0, '$.autoupdate_status', 0) WHERE element = 'com_joomlaupdate'"
     style="$(sql "$3" "SELECT id FROM ${prefix}template_styles WHERE template = 'yootheme' AND home = '1'")"
     open_once "$1" "$style"
     echo "lab: $1 $(./compose.sh exec -T -u www-data "$1" php cli/joomla.php --version -n | tr -d '\n'), YOOtheme $(./compose.sh exec -T "$1" php -r 'echo simplexml_load_file("templates/yootheme/templateDetails.xml")->version;'), style $style, PHP $(./compose.sh exec -T "$1" php -r 'echo PHP_VERSION;')"

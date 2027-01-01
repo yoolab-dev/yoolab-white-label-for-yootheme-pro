@@ -131,7 +131,11 @@ SEEN
 
   for (const user of Object.keys(users)) {
     const { context, page } = await open(user);
-    await look(page, `the ${user} in the administrator`, () => page.goto(base + (joomla ? '/administrator/index.php' : '/wp-admin/index.php')));
+    await look(page, `the ${user} in the administrator`, async () => {
+      await page.goto(base + (joomla ? '/administrator/index.php' : '/wp-admin/index.php'));
+      // Joomla's icons say "Checking …" until their answers are in, one after the other: each then has one of these classes.
+      if (joomla) await page.waitForFunction(() => [...document.querySelectorAll('.quick-icons a[id^="plg_quickicon_"]')].every(a => a.matches('.success, .warning, .danger')), null, { timeout: 45000 }).catch(() => {});
+    });
     const entry = seen[`the ${user} in the administrator, desktop`].stops.filter(s => /YOOtheme/.test(s.name) && s.tag === 'a');
     check(`the ${user} in the administrator: Tab reaches YOOtheme's customizer, and it shows`, entry.length > 0 && entry.every(s => s.shown), entry);
     if (!joomla) await look(page, `the ${user} on the home page`, () => page.goto(`${base}/`));
