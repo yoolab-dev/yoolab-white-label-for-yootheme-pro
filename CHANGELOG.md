@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Brazilian Portuguese, Spanish and German.** On a site whose administrator uses one of them, *Settings → White Label*
+  (WordPress), the plugin options and the installer's messages (Joomla), the plugin's notices, and what a client reads
+  when a save is refused are now in that language. The child theme's description is written in the language of whoever
+  downloads it. Other regions, such as European Portuguese, Mexican Spanish, Austrian or formal German, get the same
+  texts on WordPress; on Joomla only where a refused save is explained. Other languages stay in English, and so does the
+  log. Your brand replaces the word "YOOtheme" as before.
+
 ## [0.6.1] - 2027-01-01
 
 ### Changed

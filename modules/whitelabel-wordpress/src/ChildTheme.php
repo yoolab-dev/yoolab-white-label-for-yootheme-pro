@@ -32,14 +32,15 @@ final class ChildTheme
 
     /**
      * @param array{ext: string, bytes: string}|null $screenshot
+     * @param string|null $description in the administrator's language; null: English
      * @return array<string, string> path inside the theme folder => contents
      */
-    public static function files(string $brand, string $author, string $uri, ?array $screenshot): array
+    public static function files(string $brand, string $author, string $uri, ?array $screenshot, ?string $description = null): array
     {
         $header = [
             'Theme Name' => $brand,
             'Template' => self::PARENT,
-            'Description' => $brand . ' website theme.',
+            'Description' => $description ?? $brand . ' website theme.',
             'Version' => self::VERSION,
         ];
         if ($author !== '') {

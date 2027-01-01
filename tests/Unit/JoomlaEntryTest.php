@@ -303,6 +303,19 @@ describe('a damaged installation', function () {
         'another form' => [JoomlaSite::CLIENT, 'com_modules.module', fn() => new JoomlaTable(OWN_OPTIONS), []],
     ]);
 
+    it('refuses in the language of the client', function (string $tag, string $message) {
+        $plugin = ($this->start)(JoomlaSite::CLIENT);
+        JoomlaSite::open(JoomlaSite::CLIENT, language: new Language($tag));
+        $plugin->onExtensionBeforeSave(new BeforeSaveEvent('com_plugins.plugin', $table = new JoomlaTable(OWN_OPTIONS)));
+
+        expect($table->errors)->toBe([$message]);
+    })->with([
+        ['pt-BR', 'O White Label não conseguiu verificar esta alteração, por isso nada foi salvo. Avise sua agência.'],
+        ['es-ES', 'White Label no ha podido comprobar este cambio, por lo que no se ha guardado nada. Avise a su agencia.'],
+        ['de-DE', 'White Label konnte diese Änderung nicht prüfen, deshalb wurde nichts gespeichert. Bitte informieren Sie Ihre Agentur.'],
+        ['fr-FR', COULD_NOT_CHECK],
+    ]);
+
     it('says so when Joomla has no dispatcher', function () {
         $container = new Container();
         $container->set(DispatcherInterface::class, new stdClass());

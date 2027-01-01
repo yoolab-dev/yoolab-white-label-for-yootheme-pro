@@ -44,6 +44,11 @@ namespace WhiteLabel\Wordpress {
         return $can instanceof \Throwable ? throw $can : \in_array($capability, $can, true);
     }
 
+    function determine_locale(): string
+    {
+        return $GLOBALS['wp_site']['locale'] ?? 'en_US';
+    }
+
     function get_current_user_id(): int
     {
         return 42;

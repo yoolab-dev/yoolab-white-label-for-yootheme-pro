@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 defined('_JEXEC') or exit;
 
+use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Event\Model\BeforeSaveEvent;
 use Joomla\CMS\Extension\PluginInterface;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Text;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\DI\Container;
@@ -66,7 +68,7 @@ return new class () implements ServiceProviderInterface {
         error_log('whitelabel ' . json_encode(['event' => 'failed', 'level' => 'error', 'where' => 'boot', 'error' => $e::class, 'message' => $e->getMessage(), 'at' => basename($e->getFile()) . ':' . $e->getLine()], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
 
         if (class_exists(Application::class, false)) {
-            Event::on('config.save', static fn(array $values): array => self::client($config) ? throw new Exception(503, self::MESSAGE) : $values, 10);
+            Event::on('config.save', static fn(array $values): array => self::client($config) ? throw new Exception(503, self::message()) : $values, 10);
             // Before YOOtheme prints the customizer data (priority 0).
             $dispatcher->addListener('onBeforeCompileHead', static function () use ($config): void {
                 self::client($config) && app(Config::class)->del('customizer.config.yootheme_apikey');
@@ -91,8 +93,22 @@ return new class () implements ServiceProviderInterface {
             $event->addResult(false);
             // Joomla's models show what the table says. The method leaves with Joomla 7; the save is refused either way.
             if (method_exists($table, 'setError')) {
-                $table->setError(self::MESSAGE);
+                $table->setError(self::message());
             }
+        }
+    }
+
+    /** MESSAGE in the user's language, from the plugin's language file, which Joomla reads. Without it, English. */
+    private static function message(): string
+    {
+        try {
+            $app = Factory::getApplication();
+            $language = $app instanceof CMSApplication ? $app->getLanguage() : null;
+            $language?->load('plg_system_whitelabel', dirname(__DIR__));
+
+            return $language?->hasKey('PLG_SYSTEM_WHITELABEL_REFUSED') ? Text::_('PLG_SYSTEM_WHITELABEL_REFUSED') : self::MESSAGE;
+        } catch (\Throwable) { // the save must be refused, whatever the words
+            return self::MESSAGE;
         }
     }
 

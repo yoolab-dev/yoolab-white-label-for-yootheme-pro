@@ -17,6 +17,7 @@ final class FakePlatform implements Platform
         private readonly array|\Throwable $stored = [],
         private readonly string|\Throwable $image = '',
         private readonly string $cache = '/nowhere',
+        private readonly string|\Throwable $locale = 'en_US',
     ) {}
 
     public function settings(): Settings
@@ -37,6 +38,11 @@ final class FakePlatform implements Platform
     public function imageUrl(string $ref): string
     {
         return $this->image instanceof \Throwable ? throw $this->image : $this->image;
+    }
+
+    public function locale(): string
+    {
+        return $this->locale instanceof \Throwable ? throw $this->locale : $this->locale;
     }
 
     public function cacheDir(): string

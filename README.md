@@ -87,6 +87,8 @@ agency's own logged-in session. Give customizer access only to clients you trust
 - WordPress: Settings → White Label (agency only).
 - Joomla: System → Plugins → "System - Yoolab White Label for YOOtheme Pro" (Super Users).
 
+**Languages:** English, Brazilian Portuguese, Spanish and German, in the language of the signed-in user.
+
 **Logo and admin icon** come from the site's own media, never from a URL, so the admin makes no
 third-party request:
 - WordPress: chosen in the media library (the setting stores the attachment ID). PNG, JPEG, GIF or

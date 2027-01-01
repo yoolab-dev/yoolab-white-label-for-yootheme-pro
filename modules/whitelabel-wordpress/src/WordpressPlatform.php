@@ -66,6 +66,11 @@ final class WordpressPlatform implements Platform
         return is_string($url) ? $url : '';
     }
 
+    public function locale(): string
+    {
+        return determine_locale();
+    }
+
     public function cacheDir(): string
     {
         return rtrim(wp_upload_dir(null, false)['basedir'], '/') . '/whitelabel';

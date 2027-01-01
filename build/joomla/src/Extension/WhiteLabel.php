@@ -19,6 +19,7 @@ use WhiteLabel\Joomla\BrandLanguage;
 use WhiteLabel\Joomla\JoomlaPlatform;
 use WhiteLabel\Log;
 use WhiteLabel\SaveGuard;
+use WhiteLabel\Texts;
 use WhiteLabel\Typed;
 use YOOtheme\Application;
 
@@ -131,7 +132,7 @@ final class WhiteLabel extends CMSPlugin implements SubscriberInterface
         $event->addResult(false);
         // Joomla's models show what the table says. The method leaves with Joomla 7; the save is refused either way.
         if (method_exists($table, 'setError')) {
-            $table->setError('White Label: only the agency may change these settings.');
+            $table->setError((new Texts((new JoomlaPlatform())->locale()))->get('White Label: only the agency may change these settings.'));
         }
     }
 

@@ -5,7 +5,7 @@
     <authorEmail>hello@yoolab.dev</authorEmail>
     <authorUrl>https://yoolab.dev</authorUrl>
     <version>{{VERSION}}</version>
-    <description>Shows your agency's brand instead of YOOtheme in the administrator and hides technical panels from clients. Not affiliated with YOOtheme GmbH.</description>
+    <description>PLG_SYSTEM_WHITELABEL_XML_DESCRIPTION</description>
     <creationDate>{{DATE}}</creationDate>
     <copyright>(C) 2026 Yoolab</copyright>
     <license>MIT</license>
@@ -16,6 +16,7 @@
         <folder>src</folder>
         <folder>modules</folder>
         <folder>vendor</folder>
+        <folder>language</folder>
         <filename>LICENSE</filename>
         <filename>NOTICE</filename>
     </files>
@@ -27,18 +28,18 @@
     <config>
         <fields name="params">
             <fieldset name="basic">
-                <field name="brand" type="text" label="Brand name" description="Empty keeps the YOOtheme name." maxlength="60" filter="string" />
-                <field name="help_url" type="url" label="Help URL" description="https only. Empty keeps the YOOtheme help link." filter="url" validate="url" schemes="https" />
-                <field name="hide_technical" type="radio" layout="joomla.form.field.radio.switcher" default="1" label="Hide technical panels from clients" description="API Key, Advanced, System Check and About. Their values stay unchanged when clients save.">
+                <field name="brand" type="text" label="PLG_SYSTEM_WHITELABEL_BRAND_LABEL" description="PLG_SYSTEM_WHITELABEL_BRAND_DESC" maxlength="60" filter="string" />
+                <field name="help_url" type="url" label="PLG_SYSTEM_WHITELABEL_HELP_URL_LABEL" description="PLG_SYSTEM_WHITELABEL_HELP_URL_DESC" filter="url" validate="url" schemes="https" />
+                <field name="hide_technical" type="radio" layout="joomla.form.field.radio.switcher" default="1" label="PLG_SYSTEM_WHITELABEL_HIDE_TECHNICAL_LABEL" description="PLG_SYSTEM_WHITELABEL_HIDE_TECHNICAL_DESC">
                     <option value="0">JNO</option>
                     <option value="1">JYES</option>
                 </field>
-                <field name="hide_help" type="radio" layout="joomla.form.field.radio.switcher" default="1" label="Hide YOOtheme help and news from clients">
+                <field name="hide_help" type="radio" layout="joomla.form.field.radio.switcher" default="1" label="PLG_SYSTEM_WHITELABEL_HIDE_HELP_LABEL">
                     <option value="0">JNO</option>
                     <option value="1">JYES</option>
                 </field>
-                <field name="logo" type="media" types="images" preview="tooltip" label="Logo" description="Shown at the top of the customizer sidebar, up to 40 pixels high. Empty shows the brand name." />
-                <field name="icon" type="media" types="images" preview="tooltip" label="Admin icon" description="Replaces the YOOtheme icon in the administrator menu and quick icon. Only its shape is used, painted in the admin colours: use a square image with a transparent background." />
+                <field name="logo" type="media" types="images" preview="tooltip" label="PLG_SYSTEM_WHITELABEL_LOGO_LABEL" description="PLG_SYSTEM_WHITELABEL_LOGO_DESC" />
+                <field name="icon" type="media" types="images" preview="tooltip" label="PLG_SYSTEM_WHITELABEL_ICON_LABEL" description="PLG_SYSTEM_WHITELABEL_ICON_DESC" />
             </fieldset>
         </fields>
     </config>
