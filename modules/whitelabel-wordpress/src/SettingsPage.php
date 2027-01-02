@@ -169,7 +169,9 @@ final class SettingsPage
         if ($child['problem'] === '') {
             $tmp = wp_tempnam($child['slug'] . '.zip');
             try {
-                ChildTheme::zip($child['slug'], ChildTheme::files($settings->brand, $settings->themeAuthor, $settings->themeUri, $this->screenshot($settings)), $tmp);
+                /* translators: %s: name of the brand. This is the description of the child theme, in Appearance > Themes. */
+                $description = sprintf(__('%s website theme.', 'yoolab-white-label-for-yootheme-pro'), $settings->brand);
+                ChildTheme::zip($child['slug'], ChildTheme::files($settings->brand, $settings->themeAuthor, $settings->themeUri, $this->screenshot($settings), $description), $tmp);
             } catch (\RuntimeException $e) {
                 if (is_file($tmp)) {
                     unlink($tmp);

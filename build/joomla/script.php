@@ -8,9 +8,11 @@ declare(strict_types=1);
 
 \defined('_JEXEC') || exit;
 
+use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Installer\InstallerAdapter;
 use Joomla\CMS\Installer\InstallerScriptInterface;
+use Joomla\CMS\Language\Text;
 use Joomla\DI\Container;
 use Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseInterface;
@@ -71,7 +73,7 @@ return new class () implements ServiceProviderInterface {
                 // Joomla ignores a minimum PHP in the install manifest; this is the only guard. The plugin's
                 // code targets PHP 8.4 and would break every request on older PHP with a parse error.
                 if (PHP_VERSION_ID < 80400) {
-                    $problems[] = 'PHP 8.4 or newer (this site runs ' . PHP_VERSION . ')';
+                    $problems[] = $this->text('PLG_SYSTEM_WHITELABEL_NEEDS_PHP', 'PHP 8.4 or newer (this site runs %s)', PHP_VERSION);
                 }
                 $joomla = $this->lacks(JVERSION);
                 if ($joomla !== null) {
@@ -81,10 +83,10 @@ return new class () implements ServiceProviderInterface {
                     return true;
                 }
 
-                Factory::getApplication()->enqueueMessage(
-                    htmlspecialchars('Yoolab White Label for YOOtheme Pro needs ' . implode(' and ', $problems) . '. Nothing was installed.', ENT_QUOTES, 'UTF-8'),
-                    'error',
-                );
+                $message = isset($problems[1])
+                    ? $this->text('PLG_SYSTEM_WHITELABEL_NEEDS_BOTH', 'Yoolab White Label for YOOtheme Pro needs %1$s and %2$s. Nothing was installed.', ...$problems)
+                    : $this->text('PLG_SYSTEM_WHITELABEL_NEEDS', 'Yoolab White Label for YOOtheme Pro needs %s. Nothing was installed.', ...$problems);
+                Factory::getApplication()->enqueueMessage(htmlspecialchars($message, ENT_QUOTES, 'UTF-8'), 'error');
 
                 return false;
             }
@@ -100,7 +102,16 @@ return new class () implements ServiceProviderInterface {
                 $oldest = min(array_keys(self::JOOMLA));
                 $minimum = self::JOOMLA[$line] ?? ($line < $oldest ? self::JOOMLA[$oldest] : null);
 
-                return $minimum !== null && version_compare($joomla, $minimum, '<') ? 'Joomla ' . $minimum . ' or newer (this site runs ' . $joomla . ')' : null;
+                return $minimum !== null && version_compare($joomla, $minimum, '<') ? $this->text('PLG_SYSTEM_WHITELABEL_NEEDS_JOOMLA', 'Joomla %1$s or newer (this site runs %2$s)', $minimum, $joomla) : null;
+            }
+
+            /** In the administrator's language: Joomla has read the package's .sys.ini by now. Without it, English. */
+            private function text(string $key, string $english, string ...$values): string
+            {
+                $app = Factory::getApplication();
+                $language = $app instanceof CMSApplication ? $app->getLanguage() : null;
+
+                return sprintf($language?->hasKey($key) ? Text::_($key) : $english, ...$values);
             }
 
             public function postflight(string $type, InstallerAdapter $adapter): bool

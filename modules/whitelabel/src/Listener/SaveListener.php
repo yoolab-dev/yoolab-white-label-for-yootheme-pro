@@ -9,6 +9,7 @@ use WhiteLabel\Log;
 use WhiteLabel\Platform;
 use WhiteLabel\ProtectedKeyStore;
 use WhiteLabel\SaveGuard;
+use WhiteLabel\Texts;
 use YOOtheme\Http\Exception;
 use YOOtheme\Storage;
 
@@ -47,8 +48,14 @@ final class SaveListener
         } catch (\Throwable $e) {
             Guard::log('save guard', $e);
 
-            throw new Exception(503, self::REFUSED);
+            throw new Exception(503, $this->text(self::REFUSED));
         }
+    }
+
+    /** The client reads this. A fault here leaves it in English; the save stays refused. */
+    private function text(string $english): string
+    {
+        return Guard::run('texts', fn(): string => (new Texts($this->platform->locale()))->get($english), $english);
     }
 
     /**
@@ -59,7 +66,7 @@ final class SaveListener
     {
         $stored = $this->platform->storedThemeConfig();
         if (SaveGuard::outdated($values, $stored)) {
-            throw new Exception(409, self::OUTDATED);
+            throw new Exception(409, $this->text(self::OUTDATED));
         }
         $result = SaveGuard::apply($values, $stored, ProtectedKeyStore::load($this->storage));
 

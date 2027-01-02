@@ -21,6 +21,9 @@ interface Platform
      */
     public function imageUrl(string $ref): string;
 
+    /** The language of the signed-in user: `pt_BR` (WordPress) or `pt-BR` (Joomla), '' when nobody knows it. */
+    public function locale(): string;
+
     /** Writable directory for generated files (translator resources), without trailing slash. */
     public function cacheDir(): string;
 }

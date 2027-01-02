@@ -42,6 +42,11 @@ if ($cms === 'wordpress') {
         return $capability === 'edit_theme_options';
     }
 
+    function __(string $text, string $domain): string
+    {
+        return $text;
+    }
+
     require dirname(__DIR__, 2) . '/build/wordpress/yoolab-white-label-for-yootheme-pro.php';
     $start = static fn() => $GLOBALS['actions']['after_setup_theme'][0]();
 } else {

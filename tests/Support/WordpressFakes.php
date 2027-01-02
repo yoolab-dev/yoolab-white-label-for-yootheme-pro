@@ -44,6 +44,11 @@ namespace WhiteLabel\Wordpress {
         return $can instanceof \Throwable ? throw $can : \in_array($capability, $can, true);
     }
 
+    function determine_locale(): string
+    {
+        return $GLOBALS['wp_site']['locale'] ?? 'en_US';
+    }
+
     function get_current_user_id(): int
     {
         return 42;
@@ -196,12 +201,13 @@ namespace WhiteLabel\Wordpress {
             }
         };
     }
+}
 
-    // UpdatesTest has its own, and may have been read before.
-    if (!\function_exists(__NAMESPACE__ . '\\esc_url')) {
-        function esc_url(string $url): string
-        {
-            return htmlspecialchars($url, ENT_QUOTES);
-        }
+namespace {
+    // Global, as in WordPress: UpdatesTest declares its own in the namespace, and cannot where one stands already. Which
+    // file is read first differs between runs.
+    function esc_url(string $url): string
+    {
+        return htmlspecialchars($url, ENT_QUOTES);
     }
 }

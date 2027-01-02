@@ -22,7 +22,7 @@ spl_autoload_register(static function (string $class): void {
     $joomla = defined('_JEXEC');
     $classes = [
         'WhiteLabel\\' => ['AtomicFile', 'Css', 'CustomizerPruner', 'Guard', 'IconAssets', 'Listener\\ApiKeyListener', 'Listener\\CustomizerListener',
-            'Listener\\SaveListener', 'Log', 'LogoAssets', 'PanelFields', 'Platform', 'ProtectedKeyStore', 'ProtectedKeys', 'SaveGuard', 'Settings', 'Strings', 'Typed'],
+            'Listener\\SaveListener', 'Log', 'LogoAssets', 'PanelFields', 'Platform', 'ProtectedKeyStore', 'ProtectedKeys', 'SaveGuard', 'Settings', 'Strings', 'Texts', 'Typed'],
         ...($joomla
             ? ['WhiteLabel\\Joomla\\' => ['BrandLanguage', 'JoomlaPlatform']]
             : ['WhiteLabel\\Wordpress\\' => ['AdminIcon', 'ChildTheme', 'SettingsPage', 'ThemeName', 'WordpressPlatform']]),

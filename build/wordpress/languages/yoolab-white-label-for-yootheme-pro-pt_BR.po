@@ -1,0 +1,194 @@
+# Yoolab White Label for YOOtheme Pro: texts of the WordPress administration.
+msgid ""
+msgstr ""
+"Project-Id-Version: Yoolab White Label for YOOtheme Pro\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: pt_BR\n"
+"Plural-Forms: nplurals=2; plural=n > 1;\n"
+"X-Domain: yoolab-white-label-for-yootheme-pro\n"
+
+#: yoolab-white-label-for-yootheme-pro.php
+msgid "Shows your agency's brand instead of YOOtheme in the admin and hides technical panels from clients. Not affiliated with YOOtheme GmbH."
+msgstr "Mostra a marca da sua agência no lugar de YOOtheme no painel de administração e oculta dos clientes os painéis técnicos. Sem vínculo com a YOOtheme GmbH."
+
+#: modules/whitelabel-wordpress/src/OlderCopy.php
+msgid "Yoolab White Label: the older copy was not deleted, because its uninstall.php could not be removed first and would delete your settings. Delete the folder wp-content/plugins/white-label by hand instead."
+msgstr "Yoolab White Label: a cópia antiga não foi excluída, porque não foi possível remover antes o uninstall.php dela, que apagaria suas configurações. Em vez disso, exclua manualmente a pasta wp-content/plugins/white-label."
+
+#: modules/whitelabel-wordpress/src/OlderCopy.php
+msgid "Yoolab White Label for YOOtheme Pro: an older copy of this plugin (folder \"white-label\") is still active, so this copy waits. Keep this copy active, deactivate the older one, then delete it: your settings are kept."
+msgstr "Yoolab White Label for YOOtheme Pro: uma cópia antiga deste plugin (pasta “white-label”) ainda está ativa, por isso esta cópia está em espera. Mantenha esta cópia ativa, desative a antiga e depois exclua-a: suas configurações serão mantidas."
+
+#: yoolab-white-label-for-yootheme-pro.php
+msgid "Yoolab White Label for YOOtheme Pro does nothing: YOOtheme Pro is not the active theme."
+msgstr "O Yoolab White Label for YOOtheme Pro está sem efeito: o YOOtheme Pro não é o tema ativo."
+
+#: yoolab-white-label-for-yootheme-pro.php
+msgid "Yoolab White Label could not start. YOOtheme shows its own name, and clients cannot save in the customizer until the plugin works again. The PHP error log has the reason; installing the plugin again usually repairs it."
+msgstr "Não foi possível iniciar o Yoolab White Label. O YOOtheme mostra o próprio nome, e os clientes não podem salvar no personalizador até que o plugin volte a funcionar. O motivo está no log de erros do PHP; instalar o plugin novamente costuma resolver."
+
+#: yoolab-white-label-for-yootheme-pro.php
+msgid "White Label could not check this change, so nothing was saved. Please tell your agency."
+msgstr "O White Label não conseguiu verificar esta alteração, por isso nada foi salvo. Avise sua agência."
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "You are not allowed to do this."
+msgstr "Você não tem permissão para fazer isso."
+
+#: yoolab-white-label-for-yootheme-pro.php modules/whitelabel-wordpress/src/OlderCopy.php modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "White Label"
+msgstr "White Label"
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "The child theme could not be built. See the server log."
+msgstr "Não foi possível criar o tema filho. Consulte o log do servidor."
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "The child theme could not be built."
+msgstr "Não foi possível criar o tema filho."
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Settings saved."
+msgstr "Configurações salvas."
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+#, php-format
+msgid "Some values were invalid and were not saved: %s."
+msgstr "Alguns valores eram inválidos e não foram salvos: %s."
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Shows your brand instead of YOOtheme in the admin. Clients are users who can open the YOOtheme customizer but lack the agency capability:"
+msgstr "Mostra sua marca no lugar de YOOtheme no painel de administração. Clientes são os usuários que podem abrir o personalizador do YOOtheme, mas não têm a permissão da agência:"
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Hide API Key, Advanced, System Check and About from clients, and keep their values unchanged when clients save"
+msgstr "Ocultar dos clientes os painéis Chave API, Avançado, Checagem de sistema e Sobre, e manter os valores deles quando um cliente salvar"
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Hide YOOtheme help videos, links and news from clients"
+msgstr "Ocultar dos clientes os vídeos de ajuda, os links e as novidades do YOOtheme"
+
+#: modules/whitelabel-wordpress/src/ChildTheme.php modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Child theme"
+msgstr "Tema filho"
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Appearance → Themes shows the theme name, author and screenshot. A child theme carries your brand there and keeps YOOtheme Pro, its updates and your settings: on first activation YOOtheme copies the current theme settings, menus and widgets to it."
+msgstr "Aparência → Temas mostra o nome, o autor e a captura de tela do tema. Um tema filho leva sua marca para lá e mantém o YOOtheme Pro, as atualizações dele e suas configurações: na primeira ativação, o YOOtheme copia para ele as configurações do tema, os menus e os widgets atuais."
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Save Changes"
+msgstr "Salvar alterações"
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Download child theme"
+msgstr "Baixar tema filho"
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+#, php-format
+msgid "Uses the saved settings. Install %s.zip in Appearance → Themes → Add New → Upload Theme, then activate it."
+msgstr "Usa as configurações salvas. Instale %s.zip em Aparência → Temas → Adicionar tema → Enviar tema e depois ative-o."
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Choose an image"
+msgstr "Escolha uma imagem"
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Use this image"
+msgstr "Usar esta imagem"
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Choose image"
+msgstr "Escolher imagem"
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Remove"
+msgstr "Remover"
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Set a brand name first: the child theme is named after it."
+msgstr "Primeiro defina o nome da marca: o tema filho recebe esse nome."
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "The brand name has no letters or digits to name the theme folder after."
+msgstr "O nome da marca não tem letras nem números que sirvam de nome para a pasta do tema."
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "YOOtheme Pro is not installed as the theme \"yootheme\"."
+msgstr "O YOOtheme Pro não está instalado como o tema “yootheme”."
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+#, php-format
+msgid "A theme folder named \"%s\" already exists. Delete it first to build a new one."
+msgstr "Já existe uma pasta de tema chamada “%s”. Exclua-a antes de criar uma nova."
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Brand name"
+msgstr "Nome da marca"
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Help URL"
+msgstr "URL de ajuda"
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Technical panels"
+msgstr "Painéis técnicos"
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Help"
+msgstr "Ajuda"
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Logo"
+msgstr "Logotipo"
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Admin icon"
+msgstr "Ícone na administração"
+
+#: yoolab-white-label-for-yootheme-pro.php modules/whitelabel-wordpress/src/ChildTheme.php modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Author"
+msgstr "Autor"
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Author URL"
+msgstr "URL do autor"
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Screenshot"
+msgstr "Captura de tela"
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Empty keeps the YOOtheme name."
+msgstr "Se ficar vazio, o nome YOOtheme é mantido."
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "https only. Empty keeps the YOOtheme help link."
+msgstr "Somente https. Se ficar vazio, o link de ajuda do YOOtheme é mantido."
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Shown at the top of the customizer sidebar, up to 40 pixels high. Empty shows the brand name."
+msgstr "Aparece no topo da barra lateral do personalizador, com até 40 pixels de altura. Se ficar vazio, aparece o nome da marca."
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Replaces the YOOtheme icon in the admin menu and admin bar. Only its shape is used, painted in the admin colours: use a square image with a transparent background."
+msgstr "Substitui o ícone do YOOtheme no menu e na barra de administração. Só a forma é usada, pintada com as cores do painel: use uma imagem quadrada com fundo transparente."
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "https only."
+msgstr "Somente https."
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Shown on the Themes screen. WordPress recommends 1200 × 900 pixels."
+msgstr "Aparece na tela Temas. O WordPress recomenda 1200 × 900 pixels."
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+msgid "Locked in wp-config.php."
+msgstr "Bloqueado no wp-config.php."
+
+#: modules/whitelabel-wordpress/src/SettingsPage.php
+#, php-format
+msgid "%s website theme."
+msgstr "Tema do site %s."

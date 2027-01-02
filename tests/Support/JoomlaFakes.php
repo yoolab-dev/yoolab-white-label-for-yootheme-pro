@@ -81,16 +81,50 @@ namespace Joomla\CMS\Language {
         /** @var list<list<mixed>> */
         public array $loaded = [];
 
+        /** @var array<string, string> what Joomla has read so far */
+        private array $strings = [];
+
+        public function __construct(private readonly string $tag = 'en-GB') {}
+
         public function getTag(): string
         {
-            return 'en-GB';
+            return $this->tag;
+        }
+
+        public function hasKey(string $key): bool
+        {
+            return isset($this->strings[$key]);
+        }
+
+        public function text(string $key): string
+        {
+            return $this->strings[$key] ?? $key;
+        }
+
+        /** Like Joomla: the file in English first, then in the language. */
+        public function read(string $folder, string $file): void
+        {
+            foreach (['en-GB', $this->tag] as $tag) {
+                if (is_file("{$folder}/language/{$tag}/{$file}")) {
+                    $this->strings = array_replace($this->strings, str_replace('\\"', '"', parse_ini_file("{$folder}/language/{$tag}/{$file}", false, INI_SCANNER_RAW) ?: []));
+                }
+            }
         }
 
         public function load(string $extension, string $path, ?string $tag = null, bool $reload = false, bool $default = true): bool
         {
             $this->loaded[] = [$extension, $path, $tag, $reload, $default];
+            $this->read($path, "{$extension}.ini");
 
             return true;
+        }
+    }
+
+    final class Text
+    {
+        public static function _(string $key): string
+        {
+            return \Joomla\CMS\Factory::getApplication()->getLanguage()?->text($key) ?? $key;
         }
     }
 }

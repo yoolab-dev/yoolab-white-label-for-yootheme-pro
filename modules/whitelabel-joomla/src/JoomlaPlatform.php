@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WhiteLabel\Joomla;
 
+use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\Uri\Uri;
@@ -129,6 +130,13 @@ final class JoomlaPlatform implements Platform
         return $images !== false && $file !== false && str_starts_with($file, $images . DIRECTORY_SEPARATOR) && is_file($file)
             ? $file
             : null;
+    }
+
+    public function locale(): string
+    {
+        $app = Factory::getApplication();
+
+        return $app instanceof CMSApplication ? $app->getLanguage()?->getTag() ?? '' : '';
     }
 
     public function cacheDir(): string
